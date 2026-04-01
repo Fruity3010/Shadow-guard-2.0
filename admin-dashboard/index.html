@@ -1,0 +1,722 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ShadowGuard Admin</title>
+    <script src="supabase.min.js"></script>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 20px;
+        }
+
+        .container { max-width: 1200px; margin: 0 auto; }
+
+        .header {
+            background: white;
+            border-radius: 15px;
+            padding: 30px;
+            margin-bottom: 30px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.1);
+        }
+
+        .header h1 {
+            color: #2c3e50;
+            display: flex;
+            align-items: center;
+            gap: 15px;
+            font-size: 24px;
+        }
+
+        .header p { color: #7f8c8d; font-size: 14px; margin-top: 8px; }
+
+        .stats-grid {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 15px;
+            margin-top: 20px;
+        }
+
+        .stat-card {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 18px;
+            border-radius: 12px;
+            text-align: center;
+        }
+
+        .stat-value { font-size: 28px; font-weight: bold; }
+        .stat-label { font-size: 13px; opacity: 0.9; margin-top: 4px; }
+
+        /* Auth overlay */
+        .auth-overlay {
+            position: fixed; inset: 0;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            display: flex; align-items: center; justify-content: center;
+            z-index: 100;
+        }
+
+        .auth-box {
+            background: white;
+            border-radius: 20px;
+            padding: 40px;
+            width: 90%;
+            max-width: 400px;
+            box-shadow: 0 20px 60px rgba(0,0,0,0.2);
+            text-align: center;
+        }
+
+        .auth-box h2 { color: #2c3e50; margin-bottom: 8px; }
+        .auth-box p { color: #7f8c8d; font-size: 14px; margin-bottom: 25px; }
+
+        .auth-box input {
+            width: 100%;
+            padding: 12px 15px;
+            border: 2px solid #ecf0f1;
+            border-radius: 8px;
+            font-size: 14px;
+            margin-bottom: 12px;
+            transition: border-color 0.2s;
+        }
+
+        .auth-box input:focus { outline: none; border-color: #667eea; }
+
+        .auth-error {
+            color: #e74c3c;
+            font-size: 13px;
+            margin-bottom: 10px;
+            display: none;
+        }
+
+        .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 30px; }
+        @media (max-width: 900px) { .grid { grid-template-columns: 1fr; } }
+
+        .panel {
+            background: white;
+            border-radius: 15px;
+            padding: 25px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.1);
+        }
+
+        .panel h2 {
+            color: #2c3e50;
+            margin-bottom: 20px;
+            padding-bottom: 10px;
+            border-bottom: 2px solid #ecf0f1;
+            font-size: 18px;
+        }
+
+        .form-group {
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+            margin-bottom: 15px;
+        }
+
+        input[type="text"], select {
+            width: 100%;
+            padding: 11px 14px;
+            border: 2px solid #ecf0f1;
+            border-radius: 8px;
+            font-size: 14px;
+            transition: border-color 0.2s;
+        }
+
+        input[type="text"]:focus, select:focus { outline: none; border-color: #667eea; }
+
+        .btn {
+            padding: 11px 20px;
+            border: none;
+            border-radius: 8px;
+            font-size: 14px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+
+        .btn:hover { transform: translateY(-1px); }
+
+        .btn-primary { background: #667eea; color: white; width: 100%; }
+        .btn-primary:hover { background: #5a67d8; }
+        .btn-danger { background: #e74c3c; color: white; padding: 6px 14px; font-size: 12px; }
+        .btn-danger:hover { background: #c0392b; }
+        .btn-success { background: #27ae60; color: white; }
+        .btn-outline { background: transparent; border: 2px solid #667eea; color: #667eea; }
+        .btn-outline:hover { background: #667eea; color: white; }
+        .btn-logout { background: #7f8c8d; color: white; padding: 8px 18px; font-size: 13px; }
+
+        .method-selector { display: flex; gap: 8px; flex-wrap: wrap; }
+
+        .method-checkbox {
+            display: flex;
+            align-items: center;
+            gap: 5px;
+            padding: 7px 12px;
+            background: #f8f9fa;
+            border-radius: 8px;
+            cursor: pointer;
+            font-size: 13px;
+            transition: background 0.2s;
+        }
+
+        .method-checkbox:hover { background: #e9ecef; }
+
+        .risk-slider { width: 100%; margin: 5px 0; }
+        .risk-display { display: flex; justify-content: space-between; font-size: 13px; color: #7f8c8d; }
+
+        .blocked-list {
+            max-height: 500px;
+            overflow-y: auto;
+            border: 2px solid #ecf0f1;
+            border-radius: 8px;
+            padding: 12px;
+        }
+
+        .blocked-item {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 14px;
+            margin-bottom: 8px;
+            background: #f8f9fa;
+            border-radius: 8px;
+            transition: all 0.2s;
+        }
+
+        .blocked-item:hover { background: #e9ecef; transform: translateX(3px); }
+        .blocked-item:last-child { margin-bottom: 0; }
+
+        .domain-info { flex: 1; }
+        .domain-name { font-weight: 600; color: #2c3e50; font-size: 15px; }
+
+        .domain-meta {
+            color: #7f8c8d;
+            font-size: 12px;
+            margin-top: 4px;
+            display: flex;
+            gap: 8px;
+            flex-wrap: wrap;
+            align-items: center;
+        }
+
+        .mode-badge {
+            display: inline-block;
+            padding: 2px 8px;
+            border-radius: 10px;
+            font-size: 11px;
+            font-weight: 600;
+            color: white;
+        }
+
+        .mode-block   { background: #e74c3c; }
+        .mode-isolate { background: #f39c12; }
+        .mode-allow   { background: #27ae60; }
+
+        .risk-badge {
+            padding: 4px 10px;
+            border-radius: 20px;
+            font-size: 12px;
+            font-weight: 600;
+            margin-right: 10px;
+        }
+
+        .risk-high   { background: #ffe5e5; color: #e74c3c; }
+        .risk-medium { background: #fff3cd; color: #f39c12; }
+        .risk-low    { background: #d4edda; color: #27ae60; }
+
+        .quick-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 10px;
+            margin-top: 15px;
+        }
+
+        .alert {
+            padding: 12px 15px;
+            border-radius: 8px;
+            margin-bottom: 15px;
+            display: none;
+            font-size: 14px;
+            animation: slideDown 0.3s ease;
+        }
+
+        @keyframes slideDown {
+            from { opacity: 0; transform: translateY(-10px); }
+            to   { opacity: 1; transform: translateY(0); }
+        }
+
+        .alert-success { background: #d4edda; color: #155724; border: 1px solid #c3e6cb; }
+        .alert-danger  { background: #f8d7da; color: #721c24; border: 1px solid #f5c6cb; }
+
+        .empty-state {
+            text-align: center;
+            padding: 40px 20px;
+            color: #bdc3c7;
+        }
+
+        .empty-state .icon { font-size: 48px; margin-bottom: 10px; }
+
+        .scope-row { display: flex; gap: 10px; align-items: end; }
+        .scope-row > * { flex: 1; }
+
+        .loading { opacity: 0.5; pointer-events: none; }
+    </style>
+</head>
+<body>
+
+<!-- Auth Screen -->
+<div class="auth-overlay" id="authOverlay">
+    <div class="auth-box">
+        <h2>ShadowGuard Admin</h2>
+        <p>Sign in to manage blocked sites</p>
+        <div class="auth-error" id="authError"></div>
+        <input type="email" id="authEmail" placeholder="Email address">
+        <input type="password" id="authPassword" placeholder="Password">
+        <button class="btn btn-primary" onclick="signIn()" id="signInBtn">Sign In</button>
+    </div>
+</div>
+
+<!-- Main App -->
+<div class="container" id="mainApp" style="display:none;">
+    <div class="header">
+        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:15px;">
+            <div>
+                <h1>ShadowGuard Admin</h1>
+                <p>Manage blocked sites &mdash; changes sync to all agents automatically</p>
+            </div>
+            <div style="display:flex;gap:10px;align-items:center;">
+                <span id="userEmail" style="color:#7f8c8d;font-size:13px;"></span>
+                <button class="btn btn-logout" onclick="signOut()">Sign Out</button>
+            </div>
+        </div>
+        <div class="stats-grid">
+            <div class="stat-card">
+                <div class="stat-value" id="totalRules">0</div>
+                <div class="stat-label">Total Rules</div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-value" id="blockCount">0</div>
+                <div class="stat-label">Blocked</div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-value" id="isolateCount">0</div>
+                <div class="stat-label">Isolated</div>
+            </div>
+        </div>
+    </div>
+
+    <div class="alert alert-success" id="successAlert"></div>
+    <div class="alert alert-danger" id="errorAlert"></div>
+
+    <div class="grid">
+        <!-- Add Rule Form -->
+        <div class="panel">
+            <h2>Add Blocking Rule</h2>
+            <div class="form-group">
+                <input type="text" id="domainInput" placeholder="Domain (e.g. facebook.com)">
+
+                <select id="categorySelect">
+                    <option value="social_media">Social Media</option>
+                    <option value="streaming">Streaming</option>
+                    <option value="file_sharing">File Sharing</option>
+                    <option value="ai_tools">AI Tools</option>
+                    <option value="collaboration">Collaboration</option>
+                    <option value="custom">Custom</option>
+                </select>
+
+                <div>
+                    <label style="font-size:13px;color:#7f8c8d;margin-bottom:5px;display:block;">Block Methods</label>
+                    <div class="method-selector">
+                        <label class="method-checkbox"><input type="checkbox" name="method" value="GET" checked> GET</label>
+                        <label class="method-checkbox"><input type="checkbox" name="method" value="POST" checked> POST</label>
+                        <label class="method-checkbox"><input type="checkbox" name="method" value="PUT"> PUT</label>
+                        <label class="method-checkbox"><input type="checkbox" name="method" value="DELETE"> DELETE</label>
+                    </div>
+                </div>
+
+                <div>
+                    <label style="font-size:13px;color:#7f8c8d;margin-bottom:5px;display:block;">Mode</label>
+                    <select id="modeSelect">
+                        <option value="block">Block</option>
+                        <option value="isolate">Isolate (allow but log)</option>
+                    </select>
+                </div>
+
+                <div class="scope-row">
+                    <div>
+                        <label style="font-size:13px;color:#7f8c8d;margin-bottom:5px;display:block;">Scope</label>
+                        <select id="scopeType" onchange="toggleScopeInput()">
+                            <option value="global">Global (all agents)</option>
+                            <option value="department">Department</option>
+                            <option value="device">Device (hostname)</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label style="font-size:13px;color:#7f8c8d;margin-bottom:5px;display:block;">&nbsp;</label>
+                        <input type="text" id="scopeValue" placeholder="e.g. Finance" disabled style="opacity:0.4;">
+                    </div>
+                </div>
+
+                <div>
+                    <label style="font-size:13px;color:#7f8c8d;margin-bottom:5px;display:block;">Risk Level: <span id="riskValue">50</span></label>
+                    <input type="range" class="risk-slider" id="riskSlider" min="1" max="100" value="50">
+                    <div class="risk-display"><span>Low</span><span>High</span></div>
+                </div>
+
+                <input type="text" id="reasonInput" placeholder="Reason (optional)">
+
+                <button class="btn btn-primary" onclick="addRule()">Add Rule</button>
+            </div>
+
+            <h3 style="margin-top:25px;color:#2c3e50;font-size:15px;">Quick Block Templates</h3>
+            <div class="quick-grid">
+                <button class="btn btn-danger" onclick="quickBlock('social_media')">Social Media</button>
+                <button class="btn btn-danger" onclick="quickBlock('file_sharing')">File Sharing</button>
+                <button class="btn btn-danger" onclick="quickBlock('ai_tools')">AI Tools</button>
+                <button class="btn btn-danger" onclick="quickBlock('streaming')">Streaming</button>
+            </div>
+        </div>
+
+        <!-- Current Rules -->
+        <div class="panel">
+            <h2>Current Rules</h2>
+            <div class="blocked-list" id="blockedList">
+                <div class="empty-state">
+                    <div class="icon">Loading...</div>
+                </div>
+            </div>
+            <div style="margin-top:15px;display:flex;gap:10px;">
+                <button class="btn btn-outline" onclick="exportRules()">Export JSON</button>
+                <button class="btn btn-danger" onclick="clearAll()" style="margin-left:auto;">Clear All</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+// ── Config ───────────────────────────────────────────────────────────────────
+const SUPABASE_URL  = 'https://klecpggcvbdwiglzeuvl.supabase.co';
+const SUPABASE_ANON = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImtsZWNwZ2djdmJkd2lnbHpldXZsIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzQ1ODg0ODIsImV4cCI6MjA5MDE2NDQ4Mn0.5XkfEjxw5T5yAnaFYE9vRqosbCJlhbhiaswnr7cO-DY';
+
+let supabase;
+(function initSupabase() {
+    const errEl = document.getElementById('authError');
+    const sb = window.supabase;
+
+    if (!sb) {
+        errEl.textContent = 'Supabase library failed to load. Open via http:// not file://. Run: python3 -m http.server 3000';
+        errEl.style.display = 'block';
+        return;
+    }
+
+    const createFn = sb.createClient || (typeof sb === 'function' ? sb : null);
+    if (!createFn) {
+        errEl.textContent = 'Supabase loaded but createClient not found. Keys on window.supabase: ' + Object.keys(sb).join(', ');
+        errEl.style.display = 'block';
+        return;
+    }
+
+    try {
+        supabase = createFn(SUPABASE_URL, SUPABASE_ANON);
+        console.log('Supabase client initialized successfully');
+    } catch (e) {
+        errEl.textContent = 'Supabase init error: ' + e.message;
+        errEl.style.display = 'block';
+    }
+})();
+
+const QUICK_TEMPLATES = {
+    social_media: [
+        { domain: 'facebook.com',  reason: 'Social media - productivity risk' },
+        { domain: 'twitter.com',   reason: 'Social media - productivity risk' },
+        { domain: 'instagram.com', reason: 'Social media - productivity risk' },
+        { domain: 'reddit.com',    reason: 'Social media - productivity risk' },
+        { domain: 'tiktok.com',    reason: 'Social media - security and productivity risk' },
+    ],
+    file_sharing: [
+        { domain: 'dropbox.com',    reason: 'Unauthorized file sharing' },
+        { domain: 'wetransfer.com', reason: 'Unauthorized file sharing' },
+        { domain: 'mega.nz',       reason: 'Unauthorized file sharing' },
+        { domain: 'mediafire.com', reason: 'Unauthorized file sharing' },
+    ],
+    ai_tools: [
+        { domain: 'chat.openai.com', reason: 'Potential data exposure to AI' },
+        { domain: 'claude.ai',       reason: 'Potential data exposure to AI' },
+        { domain: 'poe.com',         reason: 'Potential data exposure to AI' },
+        { domain: 'perplexity.ai',   reason: 'Potential data exposure to AI' },
+    ],
+    streaming: [
+        { domain: 'netflix.com',  reason: 'Streaming - bandwidth concern' },
+        { domain: 'hulu.com',     reason: 'Streaming - bandwidth concern' },
+        { domain: 'twitch.tv',    reason: 'Streaming - bandwidth concern' },
+        { domain: 'spotify.com',  reason: 'Streaming - bandwidth concern' },
+    ],
+};
+
+let allRules = [];
+
+// ── Auth ─────────────────────────────────────────────────────────────────────
+
+async function checkSession() {
+    if (!supabase) return;
+    try {
+        const { data: { session } } = await supabase.auth.getSession();
+        if (session) {
+            showApp(session.user.email);
+        }
+    } catch (e) {
+        console.error('Session check failed:', e);
+    }
+}
+
+async function signIn() {
+    const email    = document.getElementById('authEmail').value.trim();
+    const password = document.getElementById('authPassword').value;
+    const errEl    = document.getElementById('authError');
+
+    if (!supabase) {
+        errEl.textContent = 'Supabase not loaded. Open this page via http:// not file://. Run: python3 -m http.server 3000';
+        errEl.style.display = 'block';
+        return;
+    }
+
+    if (!email || !password) {
+        errEl.textContent = 'Please enter email and password';
+        errEl.style.display = 'block';
+        return;
+    }
+
+    document.getElementById('signInBtn').textContent = 'Signing in...';
+    errEl.style.display = 'none';
+
+    try {
+        const { data, error } = await supabase.auth.signInWithPassword({ email, password });
+
+        if (error) {
+            errEl.textContent = error.message;
+            errEl.style.display = 'block';
+            document.getElementById('signInBtn').textContent = 'Sign In';
+            return;
+        }
+
+        showApp(data.user.email);
+    } catch (e) {
+        errEl.textContent = 'Connection failed: ' + e.message;
+        errEl.style.display = 'block';
+        document.getElementById('signInBtn').textContent = 'Sign In';
+    }
+}
+
+document.getElementById('authPassword').addEventListener('keydown', e => {
+    if (e.key === 'Enter') signIn();
+});
+
+async function signOut() {
+    await supabase.auth.signOut();
+    document.getElementById('mainApp').style.display = 'none';
+    document.getElementById('authOverlay').style.display = 'flex';
+    document.getElementById('authPassword').value = '';
+    document.getElementById('signInBtn').textContent = 'Sign In';
+}
+
+function showApp(email) {
+    document.getElementById('authOverlay').style.display = 'none';
+    document.getElementById('mainApp').style.display = 'block';
+    document.getElementById('userEmail').textContent = email;
+    loadRules();
+}
+
+// ── CRUD ─────────────────────────────────────────────────────────────────────
+
+async function loadRules() {
+    const { data, error } = await supabase
+        .from('blocked_sites')
+        .select('*')
+        .order('created_at', { ascending: false });
+
+    if (error) {
+        showAlert('danger', 'Failed to load rules: ' + error.message);
+        return;
+    }
+
+    allRules = data || [];
+    renderRules(allRules);
+    updateStats();
+}
+
+async function addRule() {
+    const domain = document.getElementById('domainInput').value.trim().toLowerCase();
+    if (!domain) { showAlert('danger', 'Please enter a domain'); return; }
+
+    const methods   = Array.from(document.querySelectorAll('input[name="method"]:checked')).map(c => c.value);
+    const category  = document.getElementById('categorySelect').value;
+    const mode      = document.getElementById('modeSelect').value;
+    const riskScore = parseInt(document.getElementById('riskSlider').value);
+    const reason    = document.getElementById('reasonInput').value.trim();
+    const scopeType = document.getElementById('scopeType').value;
+    const scopeVal  = document.getElementById('scopeValue').value.trim();
+
+    const row = {
+        domain,
+        category,
+        methods,
+        risk_score: riskScore,
+        reason,
+        mode,
+        scope_departments: scopeType === 'department' && scopeVal ? [scopeVal] : [],
+        scope_devices:     scopeType === 'device'     && scopeVal ? [scopeVal] : [],
+    };
+
+    const { error } = await supabase
+        .from('blocked_sites')
+        .upsert(row, { onConflict: 'domain' });
+
+    if (error) {
+        showAlert('danger', 'Failed to add rule: ' + error.message);
+        return;
+    }
+
+    showAlert('success', `Rule added for ${domain}`);
+    document.getElementById('domainInput').value = '';
+    document.getElementById('reasonInput').value = '';
+    loadRules();
+}
+
+async function removeRule(domain) {
+    if (!confirm(`Remove rule for ${domain}?`)) return;
+
+    const { error } = await supabase
+        .from('blocked_sites')
+        .delete()
+        .eq('domain', domain);
+
+    if (error) {
+        showAlert('danger', 'Failed to remove: ' + error.message);
+        return;
+    }
+
+    showAlert('success', `Removed ${domain}`);
+    loadRules();
+}
+
+async function clearAll() {
+    if (!confirm('Clear ALL rules? This cannot be undone.')) return;
+
+    const { error } = await supabase
+        .from('blocked_sites')
+        .delete()
+        .neq('domain', '');
+
+    if (error) {
+        showAlert('danger', 'Failed to clear: ' + error.message);
+        return;
+    }
+
+    showAlert('success', 'All rules cleared');
+    loadRules();
+}
+
+async function quickBlock(category) {
+    const templates = QUICK_TEMPLATES[category];
+    if (!templates) return;
+
+    for (const t of templates) {
+        await supabase
+            .from('blocked_sites')
+            .upsert({
+                domain: t.domain,
+                category,
+                methods: ['GET', 'POST'],
+                risk_score: 75,
+                reason: t.reason,
+                mode: 'block',
+                scope_departments: [],
+                scope_devices: [],
+            }, { onConflict: 'domain' });
+    }
+
+    showAlert('success', `Blocked all ${category.replace(/_/g, ' ')} sites`);
+    loadRules();
+}
+
+// ── Render ───────────────────────────────────────────────────────────────────
+
+function renderRules(rules) {
+    const el = document.getElementById('blockedList');
+
+    if (!rules.length) {
+        el.innerHTML = '<div class="empty-state"><div class="icon">No rules yet</div><p>Add your first blocking rule on the left.</p></div>';
+        return;
+    }
+
+    el.innerHTML = rules.map(r => {
+        const riskClass = r.risk_score >= 70 ? 'risk-high' : r.risk_score >= 40 ? 'risk-medium' : 'risk-low';
+        const modeClass = `mode-${r.mode || 'block'}`;
+
+        let scopeLabel = 'Global';
+        if (r.scope_departments && r.scope_departments.length)
+            scopeLabel = 'Dept: ' + r.scope_departments.join(', ');
+        else if (r.scope_devices && r.scope_devices.length)
+            scopeLabel = 'Device: ' + r.scope_devices.join(', ');
+
+        return `<div class="blocked-item">
+            <div class="domain-info">
+                <div class="domain-name">${r.domain}</div>
+                <div class="domain-meta">
+                    <span>${r.category || 'custom'}</span>
+                    <span class="mode-badge ${modeClass}">${r.mode || 'block'}</span>
+                    <span>${scopeLabel}</span>
+                </div>
+                ${r.reason ? `<div class="domain-meta">${r.reason}</div>` : ''}
+            </div>
+            <span class="risk-badge ${riskClass}">${r.risk_score}/100</span>
+            <button class="btn btn-danger" onclick="removeRule('${r.domain}')">Remove</button>
+        </div>`;
+    }).join('');
+}
+
+function updateStats() {
+    document.getElementById('totalRules').textContent   = allRules.length;
+    document.getElementById('blockCount').textContent    = allRules.filter(r => r.mode === 'block').length;
+    document.getElementById('isolateCount').textContent  = allRules.filter(r => r.mode === 'isolate').length;
+}
+
+// ── Helpers ──────────────────────────────────────────────────────────────────
+
+function toggleScopeInput() {
+    const t   = document.getElementById('scopeType').value;
+    const inp = document.getElementById('scopeValue');
+    inp.disabled     = t === 'global';
+    inp.style.opacity = t === 'global' ? '0.4' : '1';
+    inp.placeholder  = t === 'department' ? 'e.g. Finance' : 'e.g. FINANCE-PC-01';
+}
+
+function showAlert(type, msg) {
+    const el = document.getElementById(type === 'success' ? 'successAlert' : 'errorAlert');
+    el.textContent = msg;
+    el.style.display = 'block';
+    setTimeout(() => { el.style.display = 'none'; }, 3500);
+}
+
+function exportRules() {
+    const json = JSON.stringify(allRules, null, 2);
+    const a = document.createElement('a');
+    a.href = 'data:application/json;charset=utf-8,' + encodeURIComponent(json);
+    a.download = `shadowguard_rules_${new Date().toISOString().split('T')[0]}.json`;
+    a.click();
+}
+
+document.getElementById('riskSlider').addEventListener('input', e => {
+    document.getElementById('riskValue').textContent = e.target.value;
+});
+
+// ── Init ─────────────────────────────────────────────────────────────────────
+checkSession();
+</script>
+</body>
+</html>

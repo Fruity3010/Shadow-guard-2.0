@@ -1,0 +1,291 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ShadowGuard - Agent Management</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh; padding: 20px;
+        }
+        .container { max-width: 1400px; margin: 0 auto; }
+        .header {
+            background: white; border-radius: 15px; padding: 30px;
+            margin-bottom: 30px; box-shadow: 0 10px 30px rgba(0,0,0,0.1);
+        }
+        .header h1 { color: #2c3e50; display: flex; align-items: center; gap: 15px; }
+        .nav-links { display: flex; gap: 15px; margin-top: 20px; flex-wrap: wrap; }
+        .nav-links a {
+            padding: 10px 20px;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white; text-decoration: none; border-radius: 8px;
+            font-size: 14px; font-weight: 600; transition: opacity 0.2s;
+        }
+        .nav-links a:hover { opacity: 0.85; }
+        .stats-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px; margin: 20px 0 0; }
+        .stat-card {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white; padding: 20px; border-radius: 12px; text-align: center;
+        }
+        .stat-value { font-size: 32px; font-weight: bold; }
+        .stat-label { font-size: 14px; opacity: 0.9; margin-top: 5px; }
+        .panel {
+            background: white; border-radius: 15px; padding: 25px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.1); margin-bottom: 30px;
+        }
+        .panel h2 { color: #2c3e50; margin-bottom: 20px; padding-bottom: 10px; border-bottom: 2px solid #ecf0f1; }
+        .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 30px; }
+        .enroll-form { display: flex; flex-direction: column; gap: 15px; }
+        input[type="text"], select {
+            padding: 12px; border: 2px solid #ecf0f1; border-radius: 8px;
+            font-size: 14px; width: 100%;
+        }
+        input[type="text"]:focus, select:focus { outline: none; border-color: #667eea; }
+        .btn { padding: 12px 24px; border: none; border-radius: 8px; font-size: 14px; font-weight: 600; cursor: pointer; transition: all 0.3s; }
+        .btn-primary { background: #667eea; color: white; width: 100%; }
+        .btn-primary:hover { background: #5a67d8; }
+        .btn-danger { background: #e74c3c; color: white; padding: 6px 14px; font-size: 12px; }
+        .agent-table { width: 100%; border-collapse: collapse; }
+        .agent-table th {
+            text-align: left; padding: 12px 15px; background: #f8f9fa;
+            color: #7f8c8d; font-size: 12px; text-transform: uppercase; letter-spacing: 0.5px;
+            border-bottom: 2px solid #ecf0f1;
+        }
+        .agent-table td { padding: 15px; border-bottom: 1px solid #ecf0f1; vertical-align: middle; }
+        .agent-table tr:hover td { background: #f8f9fa; }
+        .status-dot { width: 10px; height: 10px; border-radius: 50%; display: inline-block; margin-right: 6px; }
+        .online { background: #27ae60; box-shadow: 0 0 6px rgba(39,174,96,0.6); }
+        .offline { background: #bdc3c7; }
+        .badge { padding: 4px 10px; border-radius: 12px; font-size: 12px; font-weight: 600; }
+        .badge-dept { background: #e8eaf6; color: #3f51b5; }
+        .badge-platform { background: #e8f5e9; color: #2e7d32; }
+        .modal { display: none; position: fixed; top:0; left:0; width:100%; height:100%; background:rgba(0,0,0,0.6); z-index:1000; }
+        .modal-content {
+            position: absolute; top:50%; left:50%; transform:translate(-50%,-50%);
+            background: white; padding: 30px; border-radius: 15px; max-width: 500px; width: 90%;
+        }
+        .modal-content h2 { color: #2c3e50; margin-bottom: 20px; }
+        .config-block {
+            background: #2c3e50; color: #ecf0f1; padding: 20px; border-radius: 8px;
+            font-family: monospace; font-size: 13px; white-space: pre-wrap;
+            word-break: break-all; max-height: 300px; overflow-y: auto; margin: 15px 0;
+        }
+        .copy-btn { background: #667eea; color: white; border: none; padding: 10px 20px; border-radius: 8px; cursor: pointer; font-size: 14px; font-weight: 600; }
+        .alert { padding: 15px; border-radius: 8px; margin-bottom: 20px; display: none; }
+        .alert-success { background: #d4edda; color: #155724; border: 1px solid #c3e6cb; }
+        .alert-danger { background: #f8d7da; color: #721c24; border: 1px solid #f5c6cb; }
+        .empty-state { text-align: center; padding: 40px; color: #7f8c8d; }
+        .empty-state .icon { font-size: 48px; margin-bottom: 15px; }
+    </style>
+</head>
+<body>
+<div class="container">
+    <div class="header">
+        <h1>💻 Agent Management</h1>
+        <div class="nav-links">
+            <a href="/">📊 Dashboard</a>
+            <a href="/admin">⚙️ Admin</a>
+            <a href="/access-control">🔐 Access Control</a>
+        </div>
+        <div class="stats-grid">
+            <div class="stat-card">
+                <div class="stat-value" id="totalAgents">0</div>
+                <div class="stat-label">Total Agents</div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-value" id="onlineAgents">0</div>
+                <div class="stat-label">Online Now</div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-value" id="offlineAgents">0</div>
+                <div class="stat-label">Offline</div>
+            </div>
+        </div>
+    </div>
+
+    <div class="alert alert-success" id="successAlert"></div>
+    <div class="alert alert-danger" id="errorAlert"></div>
+
+    <div class="grid-2">
+        <!-- Enroll new agent -->
+        <div class="panel">
+            <h2>➕ Enroll New Agent</h2>
+            <p style="color:#7f8c8d;font-size:14px;margin-bottom:20px;">
+                Give the device a name and department. A config file will be generated
+                that you embed in the installer before deploying to the target machine.
+                The user on that machine never sees or touches this.
+            </p>
+            <div class="enroll-form">
+                <input type="text" id="agentName" placeholder="Agent name (e.g. John's Laptop, Finance-PC-01)">
+                <select id="agentDept">
+                    <option value="General">General</option>
+                    <option value="Finance">Finance</option>
+                    <option value="HR">HR</option>
+                    <option value="IT">IT</option>
+                    <option value="Operations">Operations</option>
+                    <option value="Legal">Legal</option>
+                    <option value="Marketing">Marketing</option>
+                    <option value="Executive">Executive</option>
+                </select>
+                <button class="btn btn-primary" onclick="enrollAgent()">Generate Agent Config</button>
+            </div>
+        </div>
+
+        <!-- Deployment instructions -->
+        <div class="panel">
+            <h2>📋 Deployment Instructions</h2>
+            <ol style="color:#555;font-size:14px;line-height:2;padding-left:20px;">
+                <li>Fill in the agent name and department on the left</li>
+                <li>Click <strong>Generate Agent Config</strong></li>
+                <li>Copy the generated <code>agent_config.json</code></li>
+                <li>Place it in the <code>shadowGuard 2.0</code> folder on the target machine</li>
+                <li>Run <code>setup_windows.ps1</code> as Administrator on that machine</li>
+                <li>The agent starts silently — the user sees nothing</li>
+            </ol>
+            <p style="margin-top:15px;padding:15px;background:#fff3cd;border-radius:8px;font-size:13px;color:#856404;">
+                <strong>Security note:</strong> Each agent has a unique token.
+                Never share tokens between machines. If a device is lost, delete the agent here
+                to revoke its access.
+            </p>
+        </div>
+    </div>
+
+    <!-- Agent list -->
+    <div class="panel">
+        <h2>🖥️ Enrolled Agents</h2>
+        <div id="agentList">
+            <div class="empty-state">
+                <div class="icon">💻</div>
+                <p>No agents enrolled yet.<br>Enroll your first agent above.</p>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Modal: show generated config -->
+<div id="configModal" class="modal">
+    <div class="modal-content">
+        <h2>✅ Agent Config Generated</h2>
+        <p style="color:#555;font-size:14px;margin-bottom:5px;">
+            Save this as <strong>agent_config.json</strong> and place it in the
+            <code>shadowGuard 2.0</code> folder on the target machine before running the installer.
+        </p>
+        <div class="config-block" id="configOutput"></div>
+        <div style="display:flex;gap:10px;">
+            <button class="copy-btn" onclick="copyConfig()">📋 Copy to Clipboard</button>
+            <button class="copy-btn" style="background:#27ae60;" onclick="downloadConfig()">⬇️ Download</button>
+            <button class="copy-btn" style="background:#7f8c8d;" onclick="closeModal()">Close</button>
+        </div>
+    </div>
+</div>
+
+<script>
+let agents = [];
+let generatedConfig = null;
+
+document.addEventListener('DOMContentLoaded', () => {
+    loadAgents();
+    setInterval(loadAgents, 10000);
+});
+
+async function loadAgents() {
+    try {
+        const r = await fetch('/api/agents');
+        agents = await r.json();
+        renderAgents(agents);
+        document.getElementById('totalAgents').textContent = agents.length;
+        document.getElementById('onlineAgents').textContent = agents.filter(a => a.status === 'online').length;
+        document.getElementById('offlineAgents').textContent = agents.filter(a => a.status !== 'online').length;
+    } catch(e) { console.error(e); }
+}
+
+function renderAgents(list) {
+    const el = document.getElementById('agentList');
+    if (!list.length) {
+        el.innerHTML = `<div class="empty-state"><div class="icon">💻</div><p>No agents enrolled yet.</p></div>`;
+        return;
+    }
+    el.innerHTML = `<table class="agent-table">
+        <thead><tr>
+            <th>Status</th><th>Agent Name</th><th>Department</th>
+            <th>Platform</th><th>Hostname</th><th>Last Seen</th><th>Actions</th>
+        </tr></thead>
+        <tbody>
+        ${list.map(a => `<tr>
+            <td><span class="status-dot ${a.status === 'online' ? 'online' : 'offline'}"></span>${a.status === 'online' ? 'Online' : 'Offline'}</td>
+            <td style="font-weight:600;color:#2c3e50;">${a.name}</td>
+            <td><span class="badge badge-dept">${a.department || 'General'}</span></td>
+            <td><span class="badge badge-platform">${a.platform || '—'}</span></td>
+            <td style="font-family:monospace;font-size:13px;">${a.hostname || '—'}</td>
+            <td style="color:#7f8c8d;font-size:13px;">${a.last_seen ? new Date(a.last_seen).toLocaleString() : 'Never'}</td>
+            <td><button class="btn btn-danger" onclick="deleteAgent('${a.id}', '${a.name}')">Revoke</button></td>
+        </tr>`).join('')}
+        </tbody>
+    </table>`;
+}
+
+async function enrollAgent() {
+    const name = document.getElementById('agentName').value.trim();
+    const dept = document.getElementById('agentDept').value;
+    if (!name) { showAlert('danger', 'Please enter an agent name'); return; }
+
+    try {
+        const r = await fetch('/api/agents/enroll', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ name, department: dept })
+        });
+        const data = await r.json();
+        if (!r.ok) { showAlert('danger', data.error || 'Enroll failed'); return; }
+
+        generatedConfig = data.agent_config;
+        document.getElementById('configOutput').textContent = JSON.stringify(generatedConfig, null, 2);
+        document.getElementById('configModal').style.display = 'block';
+        document.getElementById('agentName').value = '';
+        loadAgents();
+    } catch(e) {
+        showAlert('danger', 'Error enrolling agent');
+    }
+}
+
+async function deleteAgent(id, name) {
+    if (!confirm(`Revoke access for "${name}"? The agent will stop connecting to this server.`)) return;
+    const adminToken = prompt('Enter admin token to confirm:') || '';
+    try {
+        const r = await fetch(`/api/agents/${id}`, {
+            method: 'DELETE',
+            headers: { 'X-Admin-Token': adminToken }
+        });
+        if (r.ok) { showAlert('success', `${name} revoked`); loadAgents(); }
+        else { showAlert('danger', 'Delete failed — check admin token'); }
+    } catch(e) { showAlert('danger', 'Error'); }
+}
+
+function copyConfig() {
+    navigator.clipboard.writeText(JSON.stringify(generatedConfig, null, 2));
+    showAlert('success', 'Copied to clipboard!');
+}
+
+function downloadConfig() {
+    const a = document.createElement('a');
+    a.href = 'data:application/json;charset=utf-8,' + encodeURIComponent(JSON.stringify(generatedConfig, null, 2));
+    a.download = 'agent_config.json';
+    a.click();
+}
+
+function closeModal() {
+    document.getElementById('configModal').style.display = 'none';
+}
+
+function showAlert(type, msg) {
+    const el = document.getElementById(type === 'success' ? 'successAlert' : 'errorAlert');
+    el.textContent = msg;
+    el.style.display = 'block';
+    setTimeout(() => { el.style.display = 'none'; }, 4000);
+}
+</script>
+</body>
+</html>

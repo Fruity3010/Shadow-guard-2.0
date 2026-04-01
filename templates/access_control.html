@@ -1,0 +1,363 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ShadowGuard - Access Control</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh; padding: 20px;
+        }
+        .container { max-width: 1400px; margin: 0 auto; }
+        .header {
+            background: white; border-radius: 15px; padding: 30px;
+            margin-bottom: 30px; box-shadow: 0 10px 30px rgba(0,0,0,0.1);
+        }
+        .header h1 { color: #2c3e50; display: flex; align-items: center; gap: 15px; }
+        .nav-links { display: flex; gap: 15px; margin-top: 20px; flex-wrap: wrap; }
+        .nav-links a {
+            padding: 10px 20px;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white; text-decoration: none; border-radius: 8px;
+            font-size: 14px; font-weight: 600; transition: opacity 0.2s;
+        }
+        .nav-links a:hover { opacity: 0.85; }
+        .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 30px; margin-bottom: 30px; }
+        .panel {
+            background: white; border-radius: 15px; padding: 25px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.1);
+        }
+        .panel h2 { color: #2c3e50; margin-bottom: 20px; padding-bottom: 10px; border-bottom: 2px solid #ecf0f1; }
+        .form-row { display: flex; flex-direction: column; gap: 10px; margin-bottom: 15px; }
+        input[type="text"], select {
+            padding: 11px; border: 2px solid #ecf0f1; border-radius: 8px;
+            font-size: 14px; width: 100%;
+        }
+        input[type="text"]:focus, select:focus { outline: none; border-color: #667eea; }
+        .btn { padding: 11px 20px; border: none; border-radius: 8px; font-size: 14px; font-weight: 600; cursor: pointer; transition: all 0.3s; }
+        .btn-primary { background: #667eea; color: white; width: 100%; margin-top: 5px; }
+        .btn-primary:hover { background: #5a67d8; }
+        .btn-danger { background: #e74c3c; color: white; padding: 5px 12px; font-size: 12px; }
+        .data-table { width: 100%; border-collapse: collapse; margin-top: 15px; }
+        .data-table th {
+            text-align: left; padding: 10px 12px; background: #f8f9fa;
+            color: #7f8c8d; font-size: 12px; text-transform: uppercase;
+            letter-spacing: 0.5px; border-bottom: 2px solid #ecf0f1;
+        }
+        .data-table td { padding: 12px; border-bottom: 1px solid #ecf0f1; font-size: 14px; }
+        .data-table tr:hover td { background: #f8f9fa; }
+        .badge { padding: 3px 10px; border-radius: 12px; font-size: 12px; font-weight: 600; }
+        .badge-block   { background: #ffe5e5; color: #e74c3c; }
+        .badge-isolate { background: #fff3cd; color: #f39c12; }
+        .badge-allow   { background: #d4edda; color: #27ae60; }
+        .badge-dept    { background: #e8eaf6; color: #3f51b5; }
+        .badge-device  { background: #e8f5e9; color: #2e7d32; }
+        .badge-global  { background: #ecf0f1; color: #7f8c8d; }
+        .empty-row td  { text-align: center; color: #bdc3c7; padding: 25px; }
+        .alert { padding: 12px 15px; border-radius: 8px; margin-bottom: 15px; display: none; font-size: 14px; }
+        .alert-success { background: #d4edda; color: #155724; border: 1px solid #c3e6cb; }
+        .alert-danger  { background: #f8d7da; color: #721c24; border: 1px solid #f5c6cb; }
+        .explainer { font-size: 13px; color: #7f8c8d; margin-bottom: 15px; line-height: 1.5; }
+    </style>
+</head>
+<body>
+<div class="container">
+    <div class="header">
+        <h1>🔐 Access Control</h1>
+        <div class="nav-links">
+            <a href="/">📊 Dashboard</a>
+            <a href="/admin">⚙️ Admin</a>
+            <a href="/agents">💻 Agents</a>
+        </div>
+    </div>
+
+    <div class="alert alert-success" id="successAlert"></div>
+    <div class="alert alert-danger" id="errorAlert"></div>
+
+    <!-- Row 1: Groups + Devices -->
+    <div class="grid-2">
+        <!-- Groups -->
+        <div class="panel">
+            <h2>👥 Department Groups</h2>
+            <p class="explainer">
+                Groups map department names to devices. When you scope a rule to a department,
+                it applies to all agents enrolled with that department name.
+            </p>
+            <div class="form-row">
+                <input type="text" id="groupName" placeholder="Group name (e.g. Finance)">
+                <input type="text" id="groupDept" placeholder="Department label (e.g. Finance)">
+                <input type="text" id="groupDevices" placeholder="Hostnames (comma-separated, optional)">
+                <button class="btn btn-primary" onclick="addGroup()">Add Group</button>
+            </div>
+            <table class="data-table" id="groupTable">
+                <thead><tr><th>Name</th><th>Department</th><th>Devices</th><th></th></tr></thead>
+                <tbody id="groupBody"><tr class="empty-row"><td colspan="4">No groups yet</td></tr></tbody>
+            </table>
+        </div>
+
+        <!-- Devices -->
+        <div class="panel">
+            <h2>🖥️ Device Registry</h2>
+            <p class="explainer">
+                Register specific machines here so you can scope rules to individual devices
+                by hostname. The hostname is set automatically when the agent registers.
+            </p>
+            <div class="form-row">
+                <input type="text" id="devHostname" placeholder="Hostname (e.g. FINANCE-PC-01)">
+                <input type="text" id="devDept" placeholder="Department">
+                <button class="btn btn-primary" onclick="addDevice()">Add Device</button>
+            </div>
+            <table class="data-table" id="deviceTable">
+                <thead><tr><th>Hostname</th><th>Department</th><th></th></tr></thead>
+                <tbody id="deviceBody"><tr class="empty-row"><td colspan="3">No devices yet</td></tr></tbody>
+            </table>
+        </div>
+    </div>
+
+    <!-- Row 2: Access Rules (full width) -->
+    <div class="panel">
+        <h2>📋 Access Rules</h2>
+        <p class="explainer">
+            Rules are evaluated in priority order: <strong>Device</strong> rules first, then
+            <strong>Department</strong> rules, then <strong>Global</strong> rules.
+            Modes: <span class="badge badge-block">Block</span> = deny access,
+            <span class="badge badge-isolate">Isolate</span> = allow but log everything,
+            <span class="badge badge-allow">Allow</span> = whitelist (overrides global blocks).
+        </p>
+
+        <!-- Add rule form -->
+        <div style="display:grid;grid-template-columns:2fr 1fr 1fr 1fr 1fr auto;gap:10px;align-items:end;margin-bottom:20px;">
+            <div>
+                <label style="font-size:12px;color:#7f8c8d;display:block;margin-bottom:5px;">DOMAIN</label>
+                <input type="text" id="ruleDomain" placeholder="e.g. youtube.com">
+            </div>
+            <div>
+                <label style="font-size:12px;color:#7f8c8d;display:block;margin-bottom:5px;">SCOPE TYPE</label>
+                <select id="ruleScopeType" onchange="toggleRuleScopeInput()">
+                    <option value="global">Global</option>
+                    <option value="department">Department</option>
+                    <option value="device">Device</option>
+                </select>
+            </div>
+            <div id="ruleScopeValueWrap">
+                <label style="font-size:12px;color:#7f8c8d;display:block;margin-bottom:5px;">SCOPE VALUE</label>
+                <input type="text" id="ruleScopeValue" placeholder="Finance or PC-01" style="opacity:0.4;" disabled>
+            </div>
+            <div>
+                <label style="font-size:12px;color:#7f8c8d;display:block;margin-bottom:5px;">MODE</label>
+                <select id="ruleMode">
+                    <option value="block">Block</option>
+                    <option value="isolate">Isolate</option>
+                    <option value="allow">Allow</option>
+                </select>
+            </div>
+            <div>
+                <label style="font-size:12px;color:#7f8c8d;display:block;margin-bottom:5px;">CATEGORY</label>
+                <select id="ruleCat">
+                    <option value="social_media">Social Media</option>
+                    <option value="streaming">Streaming</option>
+                    <option value="file_sharing">File Sharing</option>
+                    <option value="ai_tools">AI Tools</option>
+                    <option value="custom">Custom</option>
+                </select>
+            </div>
+            <div>
+                <label style="font-size:12px;color:#7f8c8d;display:block;margin-bottom:5px;">&nbsp;</label>
+                <button class="btn btn-primary" style="width:auto;padding:11px 20px;" onclick="addRule()">Add Rule</button>
+            </div>
+        </div>
+
+        <table class="data-table">
+            <thead><tr>
+                <th>Domain</th><th>Category</th><th>Scope</th><th>Mode</th><th>Methods</th><th>Risk</th><th></th>
+            </tr></thead>
+            <tbody id="ruleBody"><tr class="empty-row"><td colspan="7">No rules yet</td></tr></tbody>
+        </table>
+    </div>
+</div>
+
+<script>
+document.addEventListener('DOMContentLoaded', () => {
+    loadGroups();
+    loadDevices();
+    loadRules();
+});
+
+function toggleRuleScopeInput() {
+    const t = document.getElementById('ruleScopeType').value;
+    const inp = document.getElementById('ruleScopeValue');
+    inp.disabled = t === 'global';
+    inp.style.opacity = t === 'global' ? '0.4' : '1';
+    inp.placeholder = t === 'department' ? 'e.g. Finance' : 'e.g. FINANCE-PC-01';
+}
+
+// ── Groups ────────────────────────────────────────────────────────────────────
+async function loadGroups() {
+    try {
+        const r = await fetch('/api/access/groups');
+        renderGroups(await r.json());
+    } catch(e) {}
+}
+
+function renderGroups(groups) {
+    const tb = document.getElementById('groupBody');
+    if (!groups.length) {
+        tb.innerHTML = '<tr class="empty-row"><td colspan="4">No groups yet</td></tr>'; return;
+    }
+    tb.innerHTML = groups.map(g => `<tr>
+        <td style="font-weight:600;">${g.name}</td>
+        <td><span class="badge badge-dept">${g.department || '—'}</span></td>
+        <td style="font-size:12px;color:#7f8c8d;">${(g.devices||[]).join(', ') || '—'}</td>
+        <td><button class="btn btn-danger" onclick="deleteGroup('${g.name}')">Delete</button></td>
+    </tr>`).join('');
+}
+
+async function addGroup() {
+    const name = document.getElementById('groupName').value.trim();
+    const dept = document.getElementById('groupDept').value.trim() || name;
+    const devices = document.getElementById('groupDevices').value.split(',').map(s=>s.trim()).filter(Boolean);
+    if (!name) { showAlert('danger','Enter a group name'); return; }
+    try {
+        await fetch('/api/access/groups', {
+            method: 'POST', headers: {'Content-Type':'application/json'},
+            body: JSON.stringify({ name, department: dept, devices })
+        });
+        document.getElementById('groupName').value = '';
+        document.getElementById('groupDept').value = '';
+        document.getElementById('groupDevices').value = '';
+        showAlert('success', `Group "${name}" added`);
+        loadGroups();
+    } catch(e) { showAlert('danger','Error adding group'); }
+}
+
+async function deleteGroup(name) {
+    if (!confirm(`Delete group "${name}"?`)) return;
+    await fetch(`/api/access/groups/${encodeURIComponent(name)}`, { method: 'DELETE' });
+    showAlert('success', 'Group deleted');
+    loadGroups();
+}
+
+// ── Devices ───────────────────────────────────────────────────────────────────
+async function loadDevices() {
+    try {
+        const r = await fetch('/api/access/devices');
+        renderDevices(await r.json());
+    } catch(e) {}
+}
+
+function renderDevices(devices) {
+    const tb = document.getElementById('deviceBody');
+    if (!devices.length) {
+        tb.innerHTML = '<tr class="empty-row"><td colspan="3">No devices registered</td></tr>'; return;
+    }
+    tb.innerHTML = devices.map(d => `<tr>
+        <td style="font-family:monospace;font-size:13px;">${d.hostname}</td>
+        <td><span class="badge badge-dept">${d.department || '—'}</span></td>
+        <td><button class="btn btn-danger" onclick="deleteDevice('${d.hostname}')">Delete</button></td>
+    </tr>`).join('');
+}
+
+async function addDevice() {
+    const hostname = document.getElementById('devHostname').value.trim();
+    const dept = document.getElementById('devDept').value.trim();
+    if (!hostname) { showAlert('danger','Enter a hostname'); return; }
+    try {
+        await fetch('/api/access/devices', {
+            method: 'POST', headers: {'Content-Type':'application/json'},
+            body: JSON.stringify({ hostname, department: dept })
+        });
+        document.getElementById('devHostname').value = '';
+        document.getElementById('devDept').value = '';
+        showAlert('success', `Device "${hostname}" added`);
+        loadDevices();
+    } catch(e) { showAlert('danger','Error adding device'); }
+}
+
+async function deleteDevice(hostname) {
+    if (!confirm(`Delete device "${hostname}"?`)) return;
+    await fetch(`/api/access/devices/${encodeURIComponent(hostname)}`, { method: 'DELETE' });
+    showAlert('success', 'Device deleted');
+    loadDevices();
+}
+
+// ── Rules ─────────────────────────────────────────────────────────────────────
+async function loadRules() {
+    try {
+        const r = await fetch('/api/access/rules');
+        renderRules(await r.json());
+    } catch(e) {}
+}
+
+function renderRules(rules) {
+    const tb = document.getElementById('ruleBody');
+    if (!rules.length) {
+        tb.innerHTML = '<tr class="empty-row"><td colspan="7">No rules yet</td></tr>'; return;
+    }
+    tb.innerHTML = rules.map(r => {
+        const scope = r.scope || {};
+        const depts = scope.departments || [];
+        const devs  = scope.devices || [];
+        const mode  = scope.mode || 'block';
+        let scopeLabel = '<span class="badge badge-global">Global</span>';
+        if (depts.length) scopeLabel = `<span class="badge badge-dept">Dept: ${depts.join(', ')}</span>`;
+        else if (devs.length) scopeLabel = `<span class="badge badge-device">Device: ${devs.join(', ')}</span>`;
+        const modeBadge = `badge-${mode}`;
+        return `<tr>
+            <td style="font-weight:600;font-family:monospace;">${r.domain}</td>
+            <td style="color:#7f8c8d;font-size:13px;">${r.category || '—'}</td>
+            <td>${scopeLabel}</td>
+            <td><span class="badge ${modeBadge}">${mode}</span></td>
+            <td style="font-size:12px;color:#7f8c8d;">${(r.methods||[]).join(', ')}</td>
+            <td style="font-size:13px;">${r.risk_score || 0}/100</td>
+            <td><button class="btn btn-danger" onclick="deleteRule('${r.domain}')">Delete</button></td>
+        </tr>`;
+    }).join('');
+}
+
+async function addRule() {
+    const domain = document.getElementById('ruleDomain').value.trim();
+    const scopeType  = document.getElementById('ruleScopeType').value;
+    const scopeValue = document.getElementById('ruleScopeValue').value.trim();
+    const mode = document.getElementById('ruleMode').value;
+    const category = document.getElementById('ruleCat').value;
+
+    if (!domain) { showAlert('danger','Enter a domain'); return; }
+
+    const scope = { departments: [], devices: [], mode };
+    if (scopeType === 'department' && scopeValue) scope.departments = [scopeValue];
+    if (scopeType === 'device' && scopeValue) scope.devices = [scopeValue];
+
+    try {
+        await fetch('/api/access/rules', {
+            method: 'POST', headers: {'Content-Type':'application/json'},
+            body: JSON.stringify({
+                domain, category, methods: ['GET','POST'],
+                risk_score: 50, reason: '', scope
+            })
+        });
+        document.getElementById('ruleDomain').value = '';
+        document.getElementById('ruleScopeValue').value = '';
+        showAlert('success', `Rule added for ${domain}`);
+        loadRules();
+    } catch(e) { showAlert('danger','Error adding rule'); }
+}
+
+async function deleteRule(domain) {
+    if (!confirm(`Delete rule for "${domain}"?`)) return;
+    await fetch(`/api/access/rules/${encodeURIComponent(domain)}`, { method: 'DELETE' });
+    showAlert('success', 'Rule deleted');
+    loadRules();
+}
+
+function showAlert(type, msg) {
+    const el = document.getElementById(type === 'success' ? 'successAlert' : 'errorAlert');
+    el.textContent = msg;
+    el.style.display = 'block';
+    setTimeout(() => { el.style.display = 'none'; }, 3500);
+}
+</script>
+</body>
+</html>
