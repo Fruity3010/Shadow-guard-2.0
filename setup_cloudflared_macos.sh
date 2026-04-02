@@ -19,7 +19,8 @@ INSTALL_SERVICE=0
 SERVICE_SCOPE="login"
 
 write_step() {
-    echo "[ShadowGuard Cloudflare] $1"
+    # Must go to stderr: callers use $(...) to capture only a path from stdout.
+    echo "[ShadowGuard Cloudflare] $1" >&2
 }
 
 fail() {
@@ -69,7 +70,7 @@ install_cloudflared_if_needed() {
         fail "cloudflared was not found and Homebrew is not available for automatic install."
     fi
 
-    brew install cloudflared
+    brew install cloudflared 1>&2
 
     if resolved_exe="$(resolve_cloudflared_exe "$candidate_exe" "$base_dir")"; then
         printf '%s\n' "$resolved_exe"
@@ -131,6 +132,23 @@ ingress:
 EOF
 }
 
+# Before copying tunnel JSON into ~/.cloudflared for cloudflared service install.
+ensure_credential_copy_dest() {
+    local dest="$1"
+    if [ ! -e "$dest" ]; then
+        return 0
+    fi
+    if [ -w "$dest" ]; then
+        return 0
+    fi
+    if [ -O "$dest" ]; then
+        chmod u+w "$dest" || fail "Could not make writable: $dest"
+        return 0
+    fi
+    fail "Cannot write $dest (permission denied). If a previous run used sudo, fix ownership, then re-run with --install-service only (omit --create-tunnel):
+  sudo chown -R \"$(whoami)\" \"$HOME/.cloudflared\""
+}
+
 install_service_login() {
     local cloudflared_exe="$1"
     local tunnel_id="$2"
@@ -142,7 +160,23 @@ install_service_login() {
     local service_credential_file="$user_config_dir/$tunnel_id.json"
 
     ensure_directory "$user_config_dir"
-    cp "$credential_file" "$service_credential_file"
+    if [ ! -w "$user_config_dir" ]; then
+        fail "Directory $user_config_dir is not writable. Fix ownership, then re-run with --install-service only (omit --create-tunnel):
+  sudo chown -R \"$(whoami)\" \"$user_config_dir\""
+    fi
+
+    if [ -f "$credential_file" ] && [ -f "$service_credential_file" ]; then
+        if [ "$(stat -f '%d %i' "$credential_file" 2>/dev/null)" = "$(stat -f '%d %i' "$service_credential_file" 2>/dev/null)" ]; then
+            write_step "Tunnel credentials already at $service_credential_file (same file); skipping copy"
+        else
+            ensure_credential_copy_dest "$service_credential_file"
+            cp "$credential_file" "$service_credential_file"
+        fi
+    else
+        ensure_credential_copy_dest "$service_credential_file"
+        cp "$credential_file" "$service_credential_file"
+    fi
+
     copy_if_present "$runtime_config_dir/cert.pem" "$user_config_dir"
     write_config_file "$user_config_dir/config.yml" "$tunnel_id" "$service_credential_file" "$resolved_hostname" "$agent_port"
 

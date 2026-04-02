@@ -178,6 +178,18 @@ The cloud admin swaps `{machine}` in:
 https://{machine}.guard.example.com
 ```
 
+## Troubleshooting (macOS)
+
+### `cp: .../.cloudflared/....json: Permission denied`
+
+The login-scope service install copies tunnel credentials into `~/.cloudflared`. That error usually means the directory or an existing JSON file is owned by root (for example after running `cloudflared` with `sudo`).
+
+Fix ownership once, then re-run the setup script **without** `--create-tunnel`, **with** `--install-service`:
+
+```bash
+sudo chown -R "$(whoami)" ~/.cloudflared
+```
+
 ## Notes for operators
 
 - Use one machine name per endpoint and keep it stable.
