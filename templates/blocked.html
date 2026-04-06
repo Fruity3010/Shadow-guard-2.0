@@ -385,7 +385,25 @@
       .close-modal:hover {
         opacity: 1;
       }
+
+      .modal-status {
+        margin-top: 14px;
+        font-size: 14px;
+        line-height: 1.5;
+        min-height: 1.25em;
+      }
+
+      .modal-status.err {
+        color: #ff6b6b;
+      }
+
+      .modal-status.ok {
+        color: #6bcf7f;
+      }
     </style>
+    <script>
+      window.__SG_CONFIG__ = {{SG_CONFIG_JSON}};
+    </script>
   </head>
   <body>
     <div class="container">
@@ -447,93 +465,142 @@
       </div>
     </div>
 
-<div id="requestModal" class="modal">
-  <div class="modal-content">
-    <button class="close-modal" onclick="closeModal()">&times;</button>
-    <h2 id="modalTitle">Request Website Access</h2>
-
-    <!-- AI Simulation block (hidden by default) -->
-    <div id="ai-steps" style="margin-top:20px; text-align:left; font-size:14px; line-height:1.6; display:none;">
-      <p>Step 1: Requesting...</p>
-      <p>Step 2: Checking for vulnerabilities...</p>
-      <p>Step 3: Running AI risk engine...</p>
+    <div id="requestModal" class="modal">
+      <div class="modal-content">
+        <button type="button" class="close-modal" onclick="closeModal()" aria-label="Close">&times;</button>
+        <h2 id="modalTitle">Request website access</h2>
+        <p class="subtitle" style="text-align:left;margin-bottom:16px;opacity:0.75;">
+          Your IT team will review this request. You may need to retry the site after approval.
+        </p>
+        <div class="form-group">
+          <label for="accessReason">Reason (optional)</label>
+          <textarea id="accessReason" placeholder="e.g. Need this vendor portal for invoice upload"></textarea>
+        </div>
+        <button type="button" class="btn btn-primary" style="width:100%;justify-content:center;" id="submitAccessBtn" onclick="submitAccessRequest()">
+          Submit request
+        </button>
+        <div id="modalStatus" class="modal-status" role="status"></div>
+      </div>
     </div>
-  </div>
-</div>
-
 
     <script>
-function requestAccess(domain) {
-  const modal = document.getElementById("requestModal");
-  modal.style.display = "block";
+      function getCfg() {
+        return window.__SG_CONFIG__ || {};
+      }
 
-  // Update modal title
-  document.getElementById("modalTitle").innerText = "Requesting Access...";
-
-  // Show AI steps
-  const stepsElement = document.getElementById("ai-steps");
-  stepsElement.style.display = "block";
-
-  // Reset steps opacity
-  const steps = stepsElement.querySelectorAll("p");
-  steps.forEach((p) => (p.style.opacity = 0.2));
-
-  let currentStep = 0;
-
-  const interval = setInterval(() => {
-    if (currentStep < steps.length) {
-      // Reveal steps one by one
-      steps[currentStep].style.opacity = 1;
-      currentStep++;
-    } else {
-      clearInterval(interval);
-
-      // Show medium-risk message AFTER all steps
-      stepsElement.insertAdjacentHTML(
-        "beforeend",
-        `<p style="color:#e6b800; margin-top: 15px; font-weight:600;">
-           ⚠️ Medium risk detected. Please use alternative apps.  
-           ${domain} has been forwarded to IT department for manual review.
-         </p>`
-      );
-
-      // Add 3-second countdown before closing modal
-      let countdown = 3;
-      const countdownEl = document.createElement("p");
-      countdownEl.style.color = "#999";
-      countdownEl.style.marginTop = "10px";
-      countdownEl.style.fontWeight = "600";
-      stepsElement.appendChild(countdownEl);
-
-      const countdownInterval = setInterval(() => {
-        countdownEl.innerText = `Closing in ${countdown}...`;
-        countdown--;
-        if (countdown < 0) {
-          clearInterval(countdownInterval);
-          modal.style.display = "none"; // Close modal
+      function openRequestModal() {
+        const modal = document.getElementById("requestModal");
+        document.getElementById("modalTitle").innerText = "Request website access";
+        document.getElementById("modalStatus").textContent = "";
+        document.getElementById("modalStatus").className = "modal-status";
+        document.getElementById("submitAccessBtn").disabled = false;
+        modal.style.display = "block";
+        const cfg = getCfg();
+        const hasSupabase = !!(cfg.supabaseUrl && cfg.supabaseAnonKey);
+        const hasFlask = !!(cfg.serverUrl);
+        if (!hasSupabase && !hasFlask) {
+          document.getElementById("modalStatus").classList.add("err");
+          document.getElementById("modalStatus").textContent =
+            "Supabase URL/key or server_url is not configured in agent_config.json. Ask IT to deploy config.";
+          document.getElementById("submitAccessBtn").disabled = true;
         }
-      }, 1000);
-    }
-  }, 2000);
-}
+      }
 
-
+      function requestAccess() {
+        openRequestModal();
+      }
 
       function closeModal() {
-        const modal = document.getElementById("requestModal");
-        modal.style.display = "none";
-
-        
+        document.getElementById("requestModal").style.display = "none";
       }
 
-      function submitRequest(event) {
-        event.preventDefault();
-        alert(
-          "Access request submitted! You will receive an email response within 24 hours."
-        );
-        closeModal();
+      async function submitAccessRequest() {
+        const cfg = getCfg();
+        const statusEl = document.getElementById("modalStatus");
+        const btn = document.getElementById("submitAccessBtn");
+        statusEl.textContent = "";
+        statusEl.className = "modal-status";
+
+        const hasSupabase = !!(cfg.supabaseUrl && cfg.supabaseAnonKey);
+        const hasFlask = !!(cfg.serverUrl);
+        if (!hasSupabase && !hasFlask) {
+          statusEl.classList.add("err");
+          statusEl.textContent = "No Supabase or server URL configured.";
+          return;
+        }
+
+        const domain = (cfg.domain || "").trim().toLowerCase();
+        if (!domain || domain.indexOf(".") < 0) {
+          statusEl.classList.add("err");
+          statusEl.textContent = "Could not determine blocked domain.";
+          return;
+        }
+
+        const row = {
+          domain,
+          reason: (document.getElementById("accessReason").value || "").trim(),
+          agent_id: cfg.agentId || "",
+          agent_name: cfg.agentName || "",
+          hostname: cfg.hostname || "",
+          department: cfg.department || "",
+          status: "pending",
+        };
+
+        btn.disabled = true;
+        try {
+          let res;
+          if (hasSupabase) {
+            const base = cfg.supabaseUrl.replace(/\/$/, "");
+            const key = cfg.supabaseAnonKey;
+            res = await fetch(base + "/rest/v1/access_requests", {
+              method: "POST",
+              headers: {
+                apikey: key,
+                Authorization: "Bearer " + key,
+                "Content-Type": "application/json",
+                Prefer: "return=minimal",
+              },
+              body: JSON.stringify(row),
+            });
+          } else {
+            const url = cfg.serverUrl.replace(/\/$/, "") + "/api/public/access-request";
+            res = await fetch(url, {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify(row),
+            });
+          }
+          const raw = await res.text();
+          let data = {};
+          try {
+            data = raw ? JSON.parse(raw) : {};
+          } catch (e) {}
+          if (!res.ok) {
+            statusEl.classList.add("err");
+            statusEl.textContent = data.message || data.error || "Request failed (" + res.status + ").";
+            btn.disabled = false;
+            return;
+          }
+          statusEl.classList.add("ok");
+          statusEl.textContent =
+            "Request submitted. IT will review it in the ShadowGuard admin console.";
+          document.getElementById("accessReason").value = "";
+        } catch (e) {
+          statusEl.classList.add("err");
+          statusEl.textContent = "Could not reach the service. Check network.";
+          btn.disabled = false;
+        }
       }
+
+      function goBack() {
+        if (window.history.length > 1) window.history.back();
+        else window.close();
+      }
+
+      window.addEventListener("click", function (ev) {
+        const m = document.getElementById("requestModal");
+        if (ev.target === m) closeModal();
+      });
     </script>
-    sq
   </body>
 </html>

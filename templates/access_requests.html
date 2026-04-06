@@ -1,0 +1,347 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <script>
+    (function () {
+        var k = 'shadowguard-theme';
+        var t = null;
+        try { t = localStorage.getItem(k); } catch (e) {}
+        if (t !== 'light' && t !== 'dark') {
+            t = window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+        }
+        document.documentElement.setAttribute('data-theme', t);
+    })();
+    </script>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ShadowGuard - Access Requests</title>
+    <style>
+        :root {
+            --bg0: #07090e;
+            --bg1: #0d1117;
+            --surface: #151b24;
+            --surface2: #1c2433;
+            --border: #2d3a4d;
+            --text: #e8edf4;
+            --muted: #8b95a8;
+            --accent: #8b5cf6;
+            --accent2: #6366f1;
+            --accent-glow: rgba(139, 92, 246, 0.22);
+            --success: #34d399;
+            --success-dim: rgba(52, 211, 153, 0.14);
+            --danger: #f87171;
+            --danger-dim: rgba(248, 113, 113, 0.14);
+            --page-mid: #100d18;
+            --shadow-elev: rgba(0, 0, 0, 0.35);
+            --shadow-panel: rgba(0, 0, 0, 0.25);
+            --header-1: rgba(28, 36, 51, 0.92);
+            --header-2: rgba(21, 27, 36, 0.96);
+            --panel-1: rgba(28, 36, 51, 0.85);
+            --panel-2: rgba(21, 27, 36, 0.92);
+            --nav-fg: #e9d5ff;
+            --nav-1: rgba(99, 102, 241, 0.35);
+            --nav-2: rgba(139, 92, 246, 0.3);
+            --nav-bd: rgba(139, 92, 246, 0.4);
+            --table-row-hover: rgba(139, 92, 246, 0.06);
+        }
+        html[data-theme="light"] {
+            color-scheme: light;
+            --bg0: #f1f4fb;
+            --bg1: #e8ecf6;
+            --page-mid: #ebe8f4;
+            --surface: #ffffff;
+            --surface2: #f0f3f9;
+            --border: #d8dee9;
+            --text: #152028;
+            --muted: #5a6672;
+            --accent-glow: rgba(99, 102, 241, 0.18);
+            --success: #059669;
+            --success-dim: rgba(5, 150, 105, 0.12);
+            --danger: #dc2626;
+            --danger-dim: rgba(220, 38, 38, 0.1);
+            --shadow-elev: rgba(15, 23, 42, 0.07);
+            --shadow-panel: rgba(15, 23, 42, 0.05);
+            --header-1: #ffffff;
+            --header-2: #f9fafc;
+            --panel-1: #ffffff;
+            --panel-2: #fafbff;
+            --nav-fg: #ffffff;
+            --nav-1: #6366f1;
+            --nav-2: #8b5cf6;
+            --nav-bd: rgba(99, 102, 241, 0.45);
+            --table-row-hover: rgba(99, 102, 241, 0.06);
+        }
+        html[data-theme="dark"] { color-scheme: dark; }
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background:
+                radial-gradient(ellipse 100% 60% at 50% -15%, var(--accent-glow), transparent 45%),
+                linear-gradient(168deg, var(--bg0) 0%, var(--bg1) 45%, var(--page-mid) 100%);
+            min-height: 100vh;
+            padding: 20px;
+            color: var(--text);
+        }
+        .container { max-width: 1400px; margin: 0 auto; }
+        .header {
+            background: linear-gradient(160deg, var(--header-1), var(--header-2));
+            border: 1px solid var(--border);
+            border-radius: 16px;
+            padding: 28px 32px;
+            margin-bottom: 24px;
+            box-shadow: 0 20px 50px var(--shadow-elev);
+        }
+        .header-bar { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; flex-wrap: wrap; }
+        .theme-toggle {
+            padding: 8px 14px;
+            font-size: 13px;
+            font-weight: 600;
+            border-radius: 10px;
+            border: 1px solid var(--border);
+            background: var(--surface2);
+            color: var(--text);
+            cursor: pointer;
+        }
+        .nav-links { display: flex; gap: 15px; margin-top: 20px; flex-wrap: wrap; }
+        .nav-links a {
+            padding: 10px 20px;
+            background: linear-gradient(135deg, var(--nav-1), var(--nav-2));
+            border: 1px solid var(--nav-bd);
+            color: var(--nav-fg);
+            text-decoration: none;
+            border-radius: 10px;
+            font-size: 14px;
+            font-weight: 600;
+        }
+        .panel {
+            background: linear-gradient(160deg, var(--panel-1), var(--panel-2));
+            border: 1px solid var(--border);
+            border-radius: 16px;
+            padding: 24px 26px;
+            box-shadow: 0 16px 40px var(--shadow-panel);
+        }
+        .panel h2 { margin-bottom: 16px; font-size: 1.05rem; }
+        .explainer { font-size: 13px; color: var(--muted); margin-bottom: 16px; line-height: 1.55; }
+        .toolbar { display: flex; flex-wrap: wrap; gap: 12px; align-items: flex-end; margin-bottom: 18px; }
+        .toolbar label { font-size: 12px; color: var(--muted); display: block; margin-bottom: 4px; }
+        input[type="text"], select {
+            padding: 10px 12px;
+            border: 1px solid var(--border);
+            border-radius: 10px;
+            background: var(--bg1);
+            color: var(--text);
+            font-size: 14px;
+            min-width: 200px;
+        }
+        .btn {
+            padding: 10px 18px;
+            border: none;
+            border-radius: 10px;
+            font-size: 13px;
+            font-weight: 600;
+            cursor: pointer;
+        }
+        .btn-ok {
+            background: var(--success-dim);
+            color: var(--success);
+            border: 1px solid rgba(52, 211, 153, 0.35);
+        }
+        .btn-no {
+            background: var(--danger-dim);
+            color: var(--danger);
+            border: 1px solid rgba(248, 113, 113, 0.35);
+        }
+        .data-table { width: 100%; border-collapse: collapse; margin-top: 8px; }
+        .data-table th {
+            text-align: left;
+            padding: 10px 12px;
+            background: var(--surface2);
+            color: var(--muted);
+            font-size: 11px;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            border-bottom: 1px solid var(--border);
+        }
+        .data-table td { padding: 12px; border-bottom: 1px solid var(--border); font-size: 13px; vertical-align: top; }
+        .data-table tr:hover td { background: var(--table-row-hover); }
+        .cell-domain { font-family: ui-monospace, monospace; font-weight: 600; }
+        .cell-muted { color: var(--muted); font-size: 12px; }
+        .badge-pending { background: rgba(251, 191, 36, 0.15); color: #fbbf24; padding: 2px 8px; border-radius: 8px; font-size: 11px; font-weight: 600; }
+        .badge-done { background: var(--success-dim); color: var(--success); padding: 2px 8px; border-radius: 8px; font-size: 11px; font-weight: 600; }
+        .badge-rej { background: var(--danger-dim); color: var(--danger); padding: 2px 8px; border-radius: 8px; font-size: 11px; font-weight: 600; }
+        .alert { padding: 12px 15px; border-radius: 10px; margin-bottom: 15px; display: none; font-size: 14px; }
+        .alert-err { background: var(--danger-dim); color: var(--danger); border: 1px solid rgba(248, 113, 113, 0.35); }
+        .alert-ok { background: var(--success-dim); color: var(--success); border: 1px solid rgba(52, 211, 153, 0.35); }
+        .actions { display: flex; gap: 8px; flex-wrap: wrap; }
+    </style>
+</head>
+<body>
+<div class="container">
+    <div class="header">
+        <div class="header-bar">
+            <h1>📩 Access requests</h1>
+            <button type="button" class="theme-toggle" onclick="toggleTheme()" aria-label="Toggle theme">Theme</button>
+        </div>
+        <div class="nav-links">
+            <a href="/">📊 Dashboard</a>
+            <a href="/admin">⚙️ Admin</a>
+            <a href="/agents">💻 Agents</a>
+            <a href="/access-control">🔐 Access Control</a>
+        </div>
+    </div>
+
+    <div class="alert alert-err" id="errAlert"></div>
+    <div class="alert alert-ok" id="okAlert"></div>
+
+    <div class="panel">
+        <h2>Queue</h2>
+        <p class="explainer">
+            Users submit these from the blocked page. <strong>Approve</strong> adds a device-scoped <em>allow</em> rule for the requested domain.
+            Set <code>SHADOWGUARD_ADMIN_TOKEN</code> on the server and paste the token below if prompted API returns 401.
+        </p>
+        <div class="toolbar">
+            <div>
+                <label for="filterStatus">Status</label>
+                <select id="filterStatus" onchange="loadRequests()">
+                    <option value="pending">Pending</option>
+                    <option value="all">All (recent)</option>
+                </select>
+            </div>
+            <div>
+                <label for="adminToken">Admin token (optional)</label>
+                <input type="password" id="adminToken" placeholder="X-Admin-Token" autocomplete="off">
+            </div>
+            <div>
+                <label>&nbsp;</label>
+                <button type="button" class="btn btn-ok" onclick="loadRequests()">Refresh</button>
+            </div>
+        </div>
+        <table class="data-table">
+            <thead>
+                <tr>
+                    <th>When</th>
+                    <th>Domain</th>
+                    <th>Agent</th>
+                    <th>Hostname</th>
+                    <th>Dept</th>
+                    <th>Reason</th>
+                    <th>Status</th>
+                    <th></th>
+                </tr>
+            </thead>
+            <tbody id="reqBody"></tbody>
+        </table>
+    </div>
+</div>
+<script>
+function adminHeaders() {
+    const t = document.getElementById('adminToken').value.trim();
+    const h = { 'Content-Type': 'application/json' };
+    if (t) h['X-Admin-Token'] = t;
+    return h;
+}
+
+function showErr(msg) {
+    const el = document.getElementById('errAlert');
+    el.textContent = msg;
+    el.style.display = 'block';
+    setTimeout(() => { el.style.display = 'none'; }, 6000);
+}
+
+function showOk(msg) {
+    const el = document.getElementById('okAlert');
+    el.textContent = msg;
+    el.style.display = 'block';
+    setTimeout(() => { el.style.display = 'none'; }, 4000);
+}
+
+function esc(s) {
+    return String(s ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/"/g,'&quot;');
+}
+
+function badgeFor(st) {
+    if (st === 'pending') return '<span class="badge-pending">pending</span>';
+    if (st === 'approved') return '<span class="badge-done">approved</span>';
+    if (st === 'rejected') return '<span class="badge-rej">rejected</span>';
+    return esc(st);
+}
+
+async function loadRequests() {
+    const st = document.getElementById('filterStatus').value;
+    const q = st === 'all' ? '?status=all' : '?status=pending';
+    try {
+        const r = await fetch('/api/access-requests' + q, { headers: adminHeaders() });
+        if (r.status === 403) {
+            showErr('Unauthorized — enter admin token if SHADOWGUARD_ADMIN_TOKEN is set on the server.');
+            return;
+        }
+        const rows = await r.json();
+        const tb = document.getElementById('reqBody');
+        if (!rows.length) {
+            tb.innerHTML = '<tr><td colspan="8" class="cell-muted" style="padding:24px;">No requests.</td></tr>';
+            return;
+        }
+        tb.innerHTML = rows.map(row => {
+            const id = row.id;
+            const pending = row.status === 'pending';
+            const btns = pending
+                ? `<div class="actions">
+                     <button type="button" class="btn btn-ok" onclick="patchReq(${id},'approve')">Approve</button>
+                     <button type="button" class="btn btn-no" onclick="patchReq(${id},'reject')">Reject</button>
+                   </div>`
+                : '<span class="cell-muted">—</span>';
+            return `<tr>
+                <td class="cell-muted">${esc(row.created_at || '')}</td>
+                <td class="cell-domain">${esc(row.domain)}</td>
+                <td>${esc(row.agent_name || '—')}<div class="cell-muted">${esc(row.agent_id || '')}</div></td>
+                <td>${esc(row.hostname || '—')}</td>
+                <td>${esc(row.department || '—')}</td>
+                <td style="max-width:220px;">${esc(row.reason || '—')}</td>
+                <td>${badgeFor(row.status)}</td>
+                <td>${btns}</td>
+            </tr>`;
+        }).join('');
+    } catch (e) {
+        showErr('Failed to load requests.');
+    }
+}
+
+async function patchReq(id, action) {
+    if (action === 'reject' && !confirm('Reject this request?')) return;
+    if (action === 'approve' && !confirm('Approve and add device-scoped allow rule?')) return;
+    try {
+        const r = await fetch('/api/access-requests/' + id, {
+            method: 'PATCH',
+            headers: adminHeaders(),
+            body: JSON.stringify({ action }),
+        });
+        const data = await r.json().catch(() => ({}));
+        if (!r.ok) {
+            showErr(data.error || 'Request failed (' + r.status + ')');
+            return;
+        }
+        showOk(action === 'approve' ? 'Approved — allow rule saved.' : 'Rejected.');
+        loadRequests();
+    } catch (e) {
+        showErr('Network error.');
+    }
+}
+
+function syncThemeToggleLabels() {
+    var light = document.documentElement.getAttribute('data-theme') === 'light';
+    document.querySelectorAll('.theme-toggle').forEach(function (b) {
+        b.textContent = light ? 'Dark mode' : 'Light mode';
+    });
+}
+window.toggleTheme = function () {
+    var next = document.documentElement.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
+    document.documentElement.setAttribute('data-theme', next);
+    try { localStorage.setItem('shadowguard-theme', next); } catch (e) {}
+    syncThemeToggleLabels();
+};
+syncThemeToggleLabels();
+
+document.addEventListener('DOMContentLoaded', loadRequests);
+</script>
+</body>
+</html>

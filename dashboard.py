@@ -22,7 +22,7 @@ from flask_cors import CORS
 from access_control import AccessControlEngine
 
 app = Flask(__name__)
-CORS(app)
+CORS(app, resources={r"/api/*": {"origins": "*", "methods": ["GET", "POST", "PATCH", "DELETE", "OPTIONS"], "allow_headers": ["Content-Type", "X-Admin-Token"]}})
 
 DB_PATH = Path(__file__).parent / "activity.db"
 BLOCKLIST_FILE = Path(__file__).parent / "blocklist.json"
@@ -33,6 +33,12 @@ else:
     PROXY_LOG_FILE = Path("/tmp/proxy_activity.json")
 
 _ac = AccessControlEngine(BLOCKLIST_FILE)
+
+# Simple rate limit for public access-request API: list of (ip, epoch_sec)
+_access_request_hits = []
+_ACCESS_REQ_LOCK = threading.Lock()
+_ACCESS_REQ_LIMIT = 40
+_ACCESS_REQ_WINDOW_SEC = 3600
 
 # ── Database ───────────────────────────────────────────────────────────────────
 
@@ -106,6 +112,20 @@ def init_database():
     c.execute('CREATE INDEX IF NOT EXISTS idx_requests_timestamp ON requests(timestamp)')
     c.execute('CREATE INDEX IF NOT EXISTS idx_requests_domain ON requests(domain)')
     c.execute('CREATE INDEX IF NOT EXISTS idx_agent_activity_agent ON agent_activity(agent_id)')
+
+    c.execute('''CREATE TABLE IF NOT EXISTS access_requests (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+        domain TEXT NOT NULL,
+        agent_id TEXT DEFAULT '',
+        agent_name TEXT DEFAULT '',
+        hostname TEXT DEFAULT '',
+        department TEXT DEFAULT '',
+        reason TEXT DEFAULT '',
+        status TEXT DEFAULT 'pending',
+        resolved_at DATETIME
+    )''')
+    c.execute('CREATE INDEX IF NOT EXISTS idx_access_requests_status ON access_requests(status)')
 
     conn.commit()
     conn.close()
@@ -288,6 +308,10 @@ def access_control_page():
 def agents_page():
     return render_template("agents.html")
 
+@app.route("/access-requests")
+def access_requests_page():
+    return render_template("access_requests.html")
+
 
 # ══════════════════════════════════════════════════════════════════════════════
 # ROUTES — Stats & Legacy
@@ -358,8 +382,9 @@ def block_site():
         "methods": data.get("methods", ["GET", "POST"]),
         "risk_score": data.get("risk_score", 50),
         "reason": data.get("reason", ""),
-        "scope": data.get("scope", {"departments": [], "devices": [], "mode": "block"}),
+        "scope": data.get("scope", {"departments": [], "devices": [], "groups": [], "mode": "block"}),
     }
+    rule["scope"].setdefault("groups", [])
     _ac.save_rule(rule)
     return jsonify({"status": "blocked", "domain": rule["domain"]})
 
@@ -418,6 +443,10 @@ def get_access_rules():
 @app.route("/api/access/rules", methods=["POST"])
 def create_access_rule():
     data = freq.json or {}
+    data.setdefault("scope", {})
+    data["scope"].setdefault("groups", [])
+    data["scope"].setdefault("devices", [])
+    data["scope"].setdefault("departments", [])
     _ac.save_rule(data)
     return jsonify({"status": "created"})
 
@@ -425,6 +454,129 @@ def create_access_rule():
 def delete_access_rule(domain):
     _ac.delete_rule(domain)
     return jsonify({"status": "deleted"})
+
+
+def _rate_limit_access_request(ip: str) -> bool:
+    now = time.time()
+    with _ACCESS_REQ_LOCK:
+        global _access_request_hits
+        _access_request_hits = [t for t in _access_request_hits if now - t[1] < _ACCESS_REQ_WINDOW_SEC]
+        n = sum(1 for addr, _ in _access_request_hits if addr == ip)
+        if n >= _ACCESS_REQ_LIMIT:
+            return False
+        _access_request_hits.append((ip, now))
+        return True
+
+
+@app.route("/api/public/access-request", methods=["POST", "OPTIONS"])
+def public_access_request():
+    if freq.method == "OPTIONS":
+        return "", 204
+    ip = freq.remote_addr or "unknown"
+    if not _rate_limit_access_request(ip):
+        return jsonify({"error": "Too many requests"}), 429
+    data = freq.json or {}
+    domain = (data.get("domain") or "").strip().lower()[:255]
+    if not domain or "." not in domain:
+        return jsonify({"error": "Invalid domain"}), 400
+    reason = (data.get("reason") or "").strip()[:2000]
+    agent_id = (data.get("agent_id") or "").strip()[:80]
+    agent_name = (data.get("agent_name") or "").strip()[:200]
+    hostname = (data.get("hostname") or "").strip()[:255]
+    department = (data.get("department") or "").strip()[:200]
+    try:
+        conn = sqlite3.connect(DB_PATH)
+        c = conn.cursor()
+        c.execute(
+            """INSERT INTO access_requests (domain, agent_id, agent_name, hostname, department, reason, status)
+               VALUES (?,?,?,?,?,?, 'pending')""",
+            (domain, agent_id, agent_name, hostname, department, reason),
+        )
+        conn.commit()
+        rid = c.lastrowid
+        conn.close()
+    except Exception as e:
+        return jsonify({"error": str(e)}), 500
+    return jsonify({"status": "ok", "id": rid})
+
+
+@app.route("/api/access-requests", methods=["GET"])
+def list_access_requests():
+    err = _require_admin_token()
+    if err:
+        return err
+    status = freq.args.get("status", "pending")
+    conn = sqlite3.connect(DB_PATH)
+    conn.row_factory = sqlite3.Row
+    c = conn.cursor()
+    if status == "all":
+        c.execute("SELECT * FROM access_requests ORDER BY created_at DESC LIMIT 500")
+    else:
+        c.execute(
+            "SELECT * FROM access_requests WHERE status = ? ORDER BY created_at DESC LIMIT 200",
+            (status,),
+        )
+    rows = [dict(r) for r in c.fetchall()]
+    conn.close()
+    return jsonify(rows)
+
+
+@app.route("/api/access-requests/<int:req_id>", methods=["PATCH"])
+def patch_access_request(req_id):
+    err = _require_admin_token()
+    if err:
+        return err
+    data = freq.json or {}
+    action = (data.get("action") or "").lower()
+    if action not in ("approve", "reject"):
+        return jsonify({"error": "action must be approve or reject"}), 400
+    conn = sqlite3.connect(DB_PATH)
+    conn.row_factory = sqlite3.Row
+    c = conn.cursor()
+    c.execute("SELECT * FROM access_requests WHERE id = ?", (req_id,))
+    row = c.fetchone()
+    if not row:
+        conn.close()
+        return jsonify({"error": "Not found"}), 404
+    r = dict(row)
+    if r["status"] != "pending":
+        conn.close()
+        return jsonify({"error": "Already resolved"}), 400
+    if action == "reject":
+        c.execute(
+            "UPDATE access_requests SET status = 'rejected', resolved_at = ? WHERE id = ?",
+            (datetime.now().isoformat(), req_id),
+        )
+        conn.commit()
+        conn.close()
+        return jsonify({"status": "rejected"})
+    # approve: device-scoped allow rule
+    hn = (r.get("hostname") or "").strip()
+    dom = (r.get("domain") or "").strip().lower()
+    if not hn:
+        conn.close()
+        return jsonify({"error": "Request has no hostname; cannot scope allow rule"}), 400
+    allow_rule = {
+        "domain": dom,
+        "category": "access_request",
+        "methods": ["GET", "POST", "PUT", "DELETE", "PATCH", "HEAD", "OPTIONS"],
+        "risk_score": 0,
+        "reason": f"Approved access request #{req_id}",
+        "scope": {
+            "departments": [],
+            "devices": [hn],
+            "groups": [],
+            "mode": "allow",
+        },
+    }
+    _ac.save_rule(allow_rule)
+    c.execute(
+        "UPDATE access_requests SET status = 'approved', resolved_at = ? WHERE id = ?",
+        (datetime.now().isoformat(), req_id),
+    )
+    conn.commit()
+    conn.close()
+    return jsonify({"status": "approved", "rule": allow_rule})
 
 
 # ══════════════════════════════════════════════════════════════════════════════
@@ -514,7 +666,10 @@ def delete_agent(agent_id):
 
 @app.route("/api/agents/<agent_id>/heartbeat", methods=["POST"])
 def agent_heartbeat(agent_id):
-    """Called by the agent every 60s to show it's online."""
+    """Called by the agent every 60s to show it's online. Requires agent Bearer token."""
+    agent = _auth_agent()
+    if not agent or agent["id"] != agent_id:
+        return jsonify({"error": "Unauthorized"}), 403
     data = freq.json or {}
     _mark_agent_seen(agent_id, data.get("hostname", ""), data.get("platform", ""))
     return jsonify({"status": "ok"})
@@ -629,6 +784,7 @@ def cleanup_old_data():
             c.execute("DELETE FROM requests WHERE timestamp < datetime('now', '-7 days')")
             c.execute("DELETE FROM blocked_attempts WHERE timestamp < datetime('now', '-7 days')")
             c.execute("DELETE FROM agent_activity WHERE timestamp < datetime('now', '-30 days')")
+            c.execute("DELETE FROM access_requests WHERE created_at < datetime('now', '-90 days')")
             conn.commit()
             conn.close()
         except Exception as e:
@@ -643,6 +799,7 @@ if __name__ == "__main__":
     print("ShadowGuard 2.0 Central Dashboard")
     print(f"  Admin UI:  http://localhost:5555/admin")
     print(f"  Agents:    http://localhost:5555/agents")
+    print(f"  Requests:  http://localhost:5555/access-requests")
     print(f"  Access:    http://localhost:5555/access-control")
     print(f"  Dashboard: http://localhost:5555/")
     app.run(host="0.0.0.0", port=5555, debug=False)

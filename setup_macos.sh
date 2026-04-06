@@ -1,6 +1,6 @@
 #!/bin/bash
 # ShadowGuard 2.0 - macOS Setup & Runner
-# Usage: sudo ./setup_macos.sh
+# Usage: sudo -H ./setup_macos.sh   ( -H gives root a sane HOME for pip cache )
 #
 # What this does:
 #   1. Checks for root privileges
@@ -19,8 +19,15 @@ INTERFACE="Wi-Fi"
 # ── 1. Root check ────────────────────────────────────────────────────────────
 if [ "$EUID" -ne 0 ]; then
     echo "[ERROR] This script must be run with sudo."
-    echo "  Usage: sudo ./setup_macos.sh"
+    echo "  Usage: sudo -H ./setup_macos.sh"
     exit 1
+fi
+
+# Mitmproxy certs must live in the *invoking* user's home when using sudo (not /var/root).
+if [ -n "${SUDO_USER:-}" ] && [ "$SUDO_USER" != "root" ]; then
+    MITM_HOME="$(eval echo "~$SUDO_USER")"
+else
+    MITM_HOME="$HOME"
 fi
 
 echo "================================================"
@@ -57,16 +64,25 @@ if ! command -v mitmdump &> /dev/null; then
 fi
 
 # ── 4. Generate mitmproxy certificate ────────────────────────────────────────
-CONF_DIR="$HOME/.mitmproxy"
+CONF_DIR="$MITM_HOME/.mitmproxy"
 CERT_PATH="$CONF_DIR/mitmproxy-ca-cert.pem"
 
 if [ ! -f "$CERT_PATH" ]; then
     echo "[INFO] Generating mitmproxy CA certificate..."
+    mkdir -p "$CONF_DIR"
     mitmdump --listen-port 18888 --set confdir="$CONF_DIR" &
     TEMP_PID=$!
-    sleep 4
-    kill $TEMP_PID 2>/dev/null
-    wait $TEMP_PID 2>/dev/null
+    # Wait until the CA file exists (or timeout); a fixed sleep can race slow disks.
+    _t=0
+    while [ ! -f "$CERT_PATH" ] && [ "$_t" -lt 30 ]; do
+        sleep 1
+        _t=$((_t + 1))
+    done
+    kill -TERM "$TEMP_PID" 2>/dev/null || true
+    sleep 1
+    kill -KILL "$TEMP_PID" 2>/dev/null || true
+    # After SIGTERM/SIGKILL, wait returns non-zero — do not let set -e abort the script.
+    wait "$TEMP_PID" 2>/dev/null || true
 fi
 
 if [ -f "$CERT_PATH" ]; then
@@ -119,6 +135,32 @@ cleanup() {
 }
 
 trap cleanup EXIT INT TERM
+
+# ── 8b. Optional: confirm agent display name (dashboard / Agents list) ───────
+CONFIG_JSON="$SCRIPT_DIR/agent_config.json"
+if [ -f "$CONFIG_JSON" ]; then
+    echo "[INFO] Config file (on disk): $CONFIG_JSON"
+    CUR_NAME=$(python3 - "$CONFIG_JSON" <<'PY' 2>/dev/null || true
+import json, sys
+with open(sys.argv[1], encoding="utf-8") as f:
+    print(json.load(f).get("agent_name") or "")
+PY
+)
+    echo "[INFO] agent_config.json agent_name: ${CUR_NAME:-<empty>}"
+    read -r -p "Set or confirm display name for dashboard [Enter to keep]: " NEW_NAME || true
+    if [ -n "$NEW_NAME" ]; then
+        python3 - "$CONFIG_JSON" "$NEW_NAME" <<'PY'
+import json, sys
+path, name = sys.argv[1], sys.argv[2]
+with open(path, encoding="utf-8") as f:
+    d = json.load(f)
+d["agent_name"] = name
+with open(path, "w", encoding="utf-8") as f:
+    json.dump(d, f, indent=2)
+PY
+        echo "[OK] agent_name updated in agent_config.json"
+    fi
+fi
 
 # ── 9. Start the proxy ──────────────────────────────────────────────────────
 echo ""

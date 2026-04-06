@@ -7,6 +7,7 @@ Windows username is never read. Access rules are scoped by department or device.
 from mitmproxy import http
 from pathlib import Path
 import json
+import html as html_module
 import time
 import platform
 import os
@@ -33,18 +34,43 @@ _proxy_context = None  # lazy-init on first request
 # ── Load HTML template ─────────────────────────────────────────────────────────
 html_path = Path(__file__).parent / "templates" / "blocked.html"
 if html_path.exists():
-    with open(html_path, "r", encoding="utf-8") as f:
-        HTML_TEMPLATE = f.read()
+    # Windows defaults to cp1252 for text files; blocked.html is UTF-8 (smart quotes, etc.).
+    HTML_TEMPLATE = html_path.read_text(encoding="utf-8")
     print(f"[ShadowGuard] Loaded blocked.html ({len(HTML_TEMPLATE)} bytes)")
 else:
     print("[ShadowGuard] WARNING: templates/blocked.html not found, using fallback")
-    HTML_TEMPLATE = """<html><body style="background:#2c3e50;color:white;
-        display:flex;justify-content:center;align-items:center;height:100vh;margin:0;">
+    HTML_TEMPLATE = """<html><head><meta charset="UTF-8"><script>window.__SG_CONFIG__={{SG_CONFIG_JSON}};</script></head>
+        <body style="background:#2c3e50;color:white;display:flex;justify-content:center;align-items:center;height:100vh;margin:0;">
         <div style="text-align:center;padding:60px;background:linear-gradient(135deg,#e74c3c,#c0392b);
         border-radius:20px;"><h1>BLOCKED</h1><h2>{{DOMAIN}}</h2></div></body></html>"""
 
 # ── Start background reporter ──────────────────────────────────────────────────
 agent_reporter.start()
+
+
+def _build_blocked_html(host: str, reason: str) -> str:
+    ctx = _proxy_context or _ac_engine.get_current_context()
+    cfg = {
+        "serverUrl": (ctx.get("server_url") or "").rstrip("/"),
+        "supabaseUrl": (ctx.get("supabase_url") or "").rstrip("/"),
+        "supabaseAnonKey": ctx.get("supabase_anon_key") or "",
+        "agentName": ctx.get("agent_name") or "",
+        "agentId": ctx.get("agent_id") or "",
+        "hostname": ctx.get("hostname") or "",
+        "department": ctx.get("department") or "",
+        "domain": host,
+    }
+    inj = json.dumps(cfg, separators=(",", ":"))
+    inj = inj.replace("<", "\\u003c")
+    html = HTML_TEMPLATE.replace("{{SG_CONFIG_JSON}}", inj)
+    html = html.replace("{{DOMAIN}}", html_module.escape(host))
+    if reason:
+        html = html.replace(
+            "</p>",
+            f"</p><p style='font-size:14px;opacity:0.8;margin-top:20px;'>Reason: {html_module.escape(reason)}</p>",
+            1,
+        )
+    return html
 
 
 # ── Logging ───────────────────────────────────────────────────────────────────
@@ -74,14 +100,14 @@ def log_to_file(domain, path="/", method="GET", blocked=False, status="200",
             logs = []
             if LOG_FILE.exists():
                 try:
-                    with open(LOG_FILE, "r") as f:
+                    with open(LOG_FILE, "r", encoding="utf-8") as f:
                         logs = json.load(f)
                 except Exception:
                     logs = []
             logs.append(entry)
             logs = logs[-1000:]
-            with open(LOG_FILE, "w") as f:
-                json.dump(logs, f)
+            with open(LOG_FILE, "w", encoding="utf-8") as f:
+                json.dump(logs, f, ensure_ascii=False)
     except Exception as e:
         print(f"[ShadowGuard] Local log failed: {e}")
 
@@ -115,13 +141,7 @@ def request(flow: http.HTTPFlow) -> None:
     response_time = (time.time() - start_time) * 1000
 
     if action == "block":
-        html = HTML_TEMPLATE.replace("{{DOMAIN}}", host)
-        if reason:
-            html = html.replace(
-                "</p>",
-                f"</p><p style='font-size:14px;opacity:0.8;margin-top:20px;'>Reason: {reason}</p>",
-                1,
-            )
+        html = _build_blocked_html(host, reason or "")
         flow.response = http.Response.make(
             200, html.encode("utf-8"), {"Content-Type": "text/html; charset=UTF-8"}
         )

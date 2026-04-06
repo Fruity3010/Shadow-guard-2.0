@@ -1,0 +1,7 @@
+# Local mitmproxy / setup data (often root-owned after sudo; never commit certs)
+.shadowguard/
+
+# Python
+.venv/
+__pycache__/
+*.py[cod]

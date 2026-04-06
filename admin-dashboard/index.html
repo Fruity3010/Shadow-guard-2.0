@@ -2,113 +2,450 @@
 <html lang="en">
 <head>
     <meta charset="UTF-8">
+    <script>
+    (function () {
+        var k = 'shadowguard-theme';
+        var t = null;
+        try { t = localStorage.getItem(k); } catch (e) {}
+        if (t !== 'light' && t !== 'dark') {
+            t = window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+        }
+        document.documentElement.setAttribute('data-theme', t);
+    })();
+    </script>
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>ShadowGuard Admin</title>
     <script src="supabase.min.js"></script>
     <style>
+        :root {
+            --bg0: #07090e;
+            --bg1: #0d1117;
+            --surface: #151b24;
+            --surface2: #1c2433;
+            --border: #2d3a4d;
+            --text: #e8edf4;
+            --muted: #8b95a8;
+            --accent: #8b5cf6;
+            --accent2: #6366f1;
+            --accent-glow: rgba(139, 92, 246, 0.22);
+            --success: #34d399;
+            --success-dim: rgba(52, 211, 153, 0.14);
+            --danger: #f87171;
+            --danger-dim: rgba(248, 113, 113, 0.14);
+            --warning: #fbbf24;
+            --warning-dim: rgba(251, 191, 36, 0.14);
+            --page-mid: #100d18;
+            --shadow-elev: rgba(0, 0, 0, 0.35);
+            --shadow-panel: rgba(0, 0, 0, 0.25);
+            --header-1: rgba(28, 36, 51, 0.92);
+            --header-2: rgba(21, 27, 36, 0.96);
+            --panel-1: rgba(28, 36, 51, 0.85);
+            --panel-2: rgba(21, 27, 36, 0.92);
+            --auth-mid: #0a0c12;
+            --auth-end: #120a1a;
+            --auth-card-1: rgba(30, 38, 54, 0.97);
+            --auth-card-2: rgba(18, 22, 32, 0.99);
+            --auth-card-sh: rgba(0, 0, 0, 0.55);
+            --auth-inset: rgba(255, 255, 255, 0.04);
+            --list-bg: rgba(0, 0, 0, 0.2);
+            --nav-fg: #e9d5ff;
+            --nav-1: rgba(99, 102, 241, 0.35);
+            --nav-2: rgba(139, 92, 246, 0.3);
+            --nav-bd: rgba(139, 92, 246, 0.4);
+            --stat-1: rgba(99, 102, 241, 0.25);
+            --stat-2: rgba(139, 92, 246, 0.2);
+            --stat-bd: rgba(139, 92, 246, 0.35);
+            --row-hover-bd: rgba(139, 92, 246, 0.35);
+            --outline-fg: #c4b5fd;
+            --outline-bd: rgba(139, 92, 246, 0.5);
+            --outline-hover: rgba(139, 92, 246, 0.15);
+            --placeholder: #5c6578;
+            --danger-hov: rgba(248, 113, 113, 0.3);
+        }
+
+        html[data-theme="light"] {
+            color-scheme: light;
+            --bg0: #f1f4fb;
+            --bg1: #e8ecf6;
+            --page-mid: #ebe8f4;
+            --surface: #ffffff;
+            --surface2: #f0f3f9;
+            --border: #d8dee9;
+            --text: #152028;
+            --muted: #5a6672;
+            --accent-glow: rgba(99, 102, 241, 0.18);
+            --success: #059669;
+            --success-dim: rgba(5, 150, 105, 0.12);
+            --danger: #dc2626;
+            --danger-dim: rgba(220, 38, 38, 0.1);
+            --warning: #b45309;
+            --warning-dim: rgba(180, 83, 9, 0.1);
+            --shadow-elev: rgba(15, 23, 42, 0.07);
+            --shadow-panel: rgba(15, 23, 42, 0.05);
+            --header-1: #ffffff;
+            --header-2: #f9fafc;
+            --panel-1: #ffffff;
+            --panel-2: #fafbff;
+            --auth-mid: #eef1f8;
+            --auth-end: #e8e2f4;
+            --auth-card-1: #ffffff;
+            --auth-card-2: #fbfcff;
+            --auth-card-sh: rgba(15, 23, 42, 0.12);
+            --auth-inset: rgba(0, 0, 0, 0.04);
+            --list-bg: rgba(0, 0, 0, 0.04);
+            --nav-fg: #ffffff;
+            --nav-1: #6366f1;
+            --nav-2: #8b5cf6;
+            --nav-bd: rgba(99, 102, 241, 0.45);
+            --stat-1: rgba(99, 102, 241, 0.12);
+            --stat-2: rgba(139, 92, 246, 0.1);
+            --stat-bd: rgba(99, 102, 241, 0.28);
+            --row-hover-bd: rgba(99, 102, 241, 0.35);
+            --outline-fg: #5b21b6;
+            --outline-bd: rgba(91, 33, 182, 0.4);
+            --outline-hover: rgba(91, 33, 182, 0.08);
+            --placeholder: #8896a6;
+            --danger-hov: rgba(220, 38, 38, 0.18);
+        }
+
+        html[data-theme="dark"] { color-scheme: dark; }
+
         * { margin: 0; padding: 0; box-sizing: border-box; }
 
         body {
-            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
-            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            font-family: "SF Pro Text", -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background:
+                radial-gradient(ellipse 100% 60% at 50% -15%, var(--accent-glow), transparent 45%),
+                linear-gradient(168deg, var(--bg0) 0%, var(--bg1) 45%, var(--page-mid) 100%);
             min-height: 100vh;
             padding: 20px;
+            color: var(--text);
         }
 
         .container { max-width: 1200px; margin: 0 auto; }
 
         .header {
-            background: white;
-            border-radius: 15px;
-            padding: 30px;
-            margin-bottom: 30px;
-            box-shadow: 0 10px 30px rgba(0,0,0,0.1);
+            background: linear-gradient(160deg, var(--header-1), var(--header-2));
+            border: 1px solid var(--border);
+            border-radius: 16px;
+            padding: 28px 32px;
+            margin-bottom: 24px;
+            box-shadow: 0 20px 50px var(--shadow-elev);
         }
 
         .header h1 {
-            color: #2c3e50;
+            color: var(--text);
             display: flex;
             align-items: center;
             gap: 15px;
-            font-size: 24px;
+            font-size: 1.35rem;
+            font-weight: 700;
+            letter-spacing: -0.02em;
         }
 
-        .header p { color: #7f8c8d; font-size: 14px; margin-top: 8px; }
+        .header p { color: var(--muted); font-size: 14px; margin-top: 8px; line-height: 1.5; }
+        .user-email { color: var(--muted); font-size: 13px; }
 
         .stats-grid {
             display: grid;
-            grid-template-columns: repeat(3, 1fr);
-            gap: 15px;
-            margin-top: 20px;
+            grid-template-columns: repeat(auto-fill, minmax(130px, 1fr));
+            gap: 14px;
+            margin-top: 22px;
         }
 
         .stat-card {
-            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-            color: white;
+            background: linear-gradient(135deg, var(--stat-1), var(--stat-2));
+            border: 1px solid var(--stat-bd);
+            color: var(--text);
             padding: 18px;
             border-radius: 12px;
             text-align: center;
         }
 
-        .stat-value { font-size: 28px; font-weight: bold; }
-        .stat-label { font-size: 13px; opacity: 0.9; margin-top: 4px; }
+        .stat-value { font-size: 28px; font-weight: 700; }
+        .stat-label { font-size: 13px; color: var(--muted); margin-top: 4px; }
 
-        /* Auth overlay */
-        .auth-overlay {
-            position: fixed; inset: 0;
-            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-            display: flex; align-items: center; justify-content: center;
-            z-index: 100;
+        .tabs {
+            display: flex;
+            gap: 8px;
+            margin-bottom: 20px;
+            flex-wrap: wrap;
         }
 
-        .auth-box {
-            background: white;
-            border-radius: 20px;
-            padding: 40px;
-            width: 90%;
-            max-width: 400px;
-            box-shadow: 0 20px 60px rgba(0,0,0,0.2);
-            text-align: center;
-        }
-
-        .auth-box h2 { color: #2c3e50; margin-bottom: 8px; }
-        .auth-box p { color: #7f8c8d; font-size: 14px; margin-bottom: 25px; }
-
-        .auth-box input {
-            width: 100%;
-            padding: 12px 15px;
-            border: 2px solid #ecf0f1;
-            border-radius: 8px;
+        .tab {
+            padding: 10px 18px;
+            border-radius: 10px;
+            border: 1px solid var(--border);
+            background: var(--surface2);
+            color: var(--text);
             font-size: 14px;
-            margin-bottom: 12px;
-            transition: border-color 0.2s;
+            font-weight: 600;
+            cursor: pointer;
+            transition: filter 0.2s, border-color 0.2s;
         }
 
-        .auth-box input:focus { outline: none; border-color: #667eea; }
+        .tab:hover { filter: brightness(1.05); }
+
+        .tab.active {
+            background: linear-gradient(135deg, var(--nav-1), var(--nav-2));
+            border-color: var(--nav-bd);
+            color: var(--nav-fg);
+        }
+
+        .tab-panel { display: none; }
+        .tab-panel.active { display: block; }
+
+        .fleet-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 24px;
+        }
+
+        @media (max-width: 960px) {
+            .fleet-grid { grid-template-columns: 1fr; }
+        }
+
+        .sg-table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 13px;
+            margin-top: 12px;
+        }
+
+        .sg-table th,
+        .sg-table td {
+            padding: 10px 12px;
+            border-bottom: 1px solid var(--border);
+            text-align: left;
+            vertical-align: top;
+        }
+
+        .sg-table th {
+            color: var(--muted);
+            font-size: 11px;
+            text-transform: uppercase;
+            letter-spacing: 0.04em;
+        }
+
+        .badge-online {
+            display: inline-block;
+            padding: 2px 8px;
+            border-radius: 8px;
+            font-size: 11px;
+            font-weight: 600;
+            background: var(--success-dim);
+            color: var(--success);
+        }
+
+        .badge-offline {
+            display: inline-block;
+            padding: 2px 8px;
+            border-radius: 8px;
+            font-size: 11px;
+            font-weight: 600;
+            background: var(--danger-dim);
+            color: var(--danger);
+        }
+
+        .badge-pend {
+            background: var(--warning-dim);
+            color: var(--warning);
+            padding: 2px 8px;
+            border-radius: 8px;
+            font-size: 11px;
+            font-weight: 600;
+        }
+
+        .agent-checks {
+            max-height: 180px;
+            overflow: auto;
+            padding: 10px;
+            border: 1px solid var(--border);
+            border-radius: 10px;
+            background: var(--bg1);
+            margin-top: 8px;
+        }
+
+        .agent-checks label {
+            display: block;
+            margin: 4px 0;
+            font-size: 13px;
+        }
+
+        .config-preview {
+            font-family: ui-monospace, monospace;
+            font-size: 11px;
+            background: var(--bg1);
+            border: 1px solid var(--border);
+            border-radius: 10px;
+            padding: 12px;
+            margin-top: 10px;
+            white-space: pre-wrap;
+            word-break: break-all;
+            max-height: 200px;
+            overflow: auto;
+        }
+
+        /* Login */
+        .auth-overlay {
+            position: fixed;
+            inset: 0;
+            background:
+                radial-gradient(ellipse 90% 55% at 50% -5%, var(--accent-glow), transparent 50%),
+                linear-gradient(168deg, var(--bg0) 0%, var(--auth-mid) 50%, var(--auth-end) 100%);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            z-index: 100;
+            padding: 24px;
+        }
+
+        .auth-card {
+            width: 100%;
+            max-width: 420px;
+            background: linear-gradient(155deg, var(--auth-card-1), var(--auth-card-2));
+            border: 1px solid var(--border);
+            border-radius: 20px;
+            padding: 2.5rem 2rem 2rem;
+            box-shadow:
+                0 32px 80px var(--auth-card-sh),
+                0 0 0 1px var(--auth-inset) inset;
+        }
+
+        .auth-brand {
+            display: flex;
+            align-items: center;
+            gap: 16px;
+            margin-bottom: 1.75rem;
+        }
+
+        .auth-brand-icon {
+            width: 52px;
+            height: 52px;
+            border-radius: 14px;
+            background: linear-gradient(135deg, var(--accent), var(--accent2));
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 26px;
+            box-shadow: 0 12px 32px var(--accent-glow);
+            flex-shrink: 0;
+        }
+
+        .auth-brand-text { text-align: left; }
+        .auth-card-title {
+            color: var(--text);
+            font-size: 1.45rem;
+            font-weight: 700;
+            letter-spacing: -0.03em;
+            line-height: 1.2;
+        }
+        .auth-card-sub {
+            color: var(--muted);
+            font-size: 0.9rem;
+            margin-top: 6px;
+            line-height: 1.45;
+        }
+
+        .auth-fields {
+            display: flex;
+            flex-direction: column;
+            gap: 16px;
+            text-align: left;
+        }
+
+        .auth-field label {
+            display: block;
+            font-size: 0.7rem;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 0.08em;
+            color: var(--muted);
+            margin-bottom: 8px;
+        }
+
+        .auth-field input {
+            width: 100%;
+            padding: 13px 14px;
+            border: 1px solid var(--border);
+            border-radius: 10px;
+            font-size: 15px;
+            background: var(--bg1);
+            color: var(--text);
+            transition: border-color 0.2s, box-shadow 0.2s;
+        }
+
+        .auth-field input::placeholder { color: var(--placeholder); }
+
+        .auth-field input:focus {
+            outline: none;
+            border-color: var(--accent);
+            box-shadow: 0 0 0 3px var(--accent-glow);
+        }
 
         .auth-error {
-            color: #e74c3c;
+            color: var(--danger);
             font-size: 13px;
-            margin-bottom: 10px;
+            margin-top: 4px;
+            padding: 10px 12px;
+            background: var(--danger-dim);
+            border-radius: 8px;
+            border: 1px solid rgba(248, 113, 113, 0.25);
             display: none;
         }
 
-        .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 30px; }
+        .auth-submit {
+            margin-top: 8px;
+            width: 100%;
+            padding: 14px 20px;
+            border: none;
+            border-radius: 10px;
+            font-size: 15px;
+            font-weight: 600;
+            cursor: pointer;
+            background: linear-gradient(135deg, var(--accent2), var(--accent));
+            color: #fff;
+            box-shadow: 0 8px 24px var(--accent-glow);
+            transition: transform 0.15s, filter 0.15s;
+        }
+
+        .auth-submit:hover { filter: brightness(1.08); transform: translateY(-1px); }
+        .auth-submit:active { transform: translateY(0); }
+        .auth-submit:disabled { opacity: 0.65; cursor: not-allowed; transform: none; }
+
+        .auth-footnote {
+            text-align: center;
+            margin-top: 1.5rem;
+            font-size: 12px;
+            color: var(--muted);
+            line-height: 1.5;
+        }
+
+        .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; }
         @media (max-width: 900px) { .grid { grid-template-columns: 1fr; } }
 
         .panel {
-            background: white;
-            border-radius: 15px;
-            padding: 25px;
-            box-shadow: 0 10px 30px rgba(0,0,0,0.1);
+            background: linear-gradient(160deg, var(--panel-1), var(--panel-2));
+            border: 1px solid var(--border);
+            border-radius: 16px;
+            padding: 24px 26px;
+            box-shadow: 0 16px 40px var(--shadow-panel);
         }
 
         .panel h2 {
-            color: #2c3e50;
-            margin-bottom: 20px;
-            padding-bottom: 10px;
-            border-bottom: 2px solid #ecf0f1;
-            font-size: 18px;
+            color: var(--text);
+            margin-bottom: 18px;
+            padding-bottom: 12px;
+            border-bottom: 1px solid var(--border);
+            font-size: 1.05rem;
+            font-weight: 600;
+        }
+
+        .panel-section-title {
+            margin-top: 24px;
+            color: var(--text);
+            font-size: 15px;
+            font-weight: 600;
         }
 
         .form-group {
@@ -118,21 +455,36 @@
             margin-bottom: 15px;
         }
 
+        .field-label {
+            font-size: 13px;
+            color: var(--muted);
+            margin-bottom: 5px;
+            display: block;
+        }
+
         input[type="text"], select {
             width: 100%;
             padding: 11px 14px;
-            border: 2px solid #ecf0f1;
-            border-radius: 8px;
+            border: 1px solid var(--border);
+            border-radius: 10px;
             font-size: 14px;
-            transition: border-color 0.2s;
+            background: var(--bg1);
+            color: var(--text);
+            transition: border-color 0.2s, box-shadow 0.2s;
         }
 
-        input[type="text"]:focus, select:focus { outline: none; border-color: #667eea; }
+        input[type="text"]:focus, select:focus {
+            outline: none;
+            border-color: var(--accent);
+            box-shadow: 0 0 0 3px var(--accent-glow);
+        }
+
+        select option { background: var(--surface); color: var(--text); }
 
         .btn {
             padding: 11px 20px;
             border: none;
-            border-radius: 8px;
+            border-radius: 10px;
             font-size: 14px;
             font-weight: 600;
             cursor: pointer;
@@ -141,40 +493,78 @@
 
         .btn:hover { transform: translateY(-1px); }
 
-        .btn-primary { background: #667eea; color: white; width: 100%; }
-        .btn-primary:hover { background: #5a67d8; }
-        .btn-danger { background: #e74c3c; color: white; padding: 6px 14px; font-size: 12px; }
-        .btn-danger:hover { background: #c0392b; }
-        .btn-success { background: #27ae60; color: white; }
-        .btn-outline { background: transparent; border: 2px solid #667eea; color: #667eea; }
-        .btn-outline:hover { background: #667eea; color: white; }
-        .btn-logout { background: #7f8c8d; color: white; padding: 8px 18px; font-size: 13px; }
+        a.btn {
+            display: inline-flex;
+            align-items: center;
+            text-decoration: none;
+        }
+
+        .btn-primary {
+            background: linear-gradient(135deg, var(--accent2), var(--accent));
+            color: white;
+            width: 100%;
+            box-shadow: 0 6px 20px var(--accent-glow);
+        }
+        .btn-primary:hover { filter: brightness(1.06); }
+        .btn-danger {
+            background: rgba(248, 113, 113, 0.2);
+            color: var(--danger);
+            border: 1px solid rgba(248, 113, 113, 0.4);
+            padding: 6px 14px;
+            font-size: 12px;
+        }
+        .btn-danger:hover { background: var(--danger-hov); }
+        .btn-success { background: var(--success-dim); color: var(--success); border: 1px solid rgba(52, 211, 153, 0.35); }
+        .btn-outline {
+            background: transparent;
+            border: 1px solid var(--outline-bd);
+            color: var(--outline-fg);
+        }
+        .btn-outline:hover {
+            background: var(--outline-hover);
+            color: var(--text);
+        }
+        .btn-logout {
+            background: var(--surface2);
+            color: var(--muted);
+            border: 1px solid var(--border);
+            padding: 8px 18px;
+            font-size: 13px;
+        }
+        .btn-logout:hover { color: var(--text); border-color: var(--muted); }
 
         .method-selector { display: flex; gap: 8px; flex-wrap: wrap; }
 
         .method-checkbox {
             display: flex;
             align-items: center;
-            gap: 5px;
-            padding: 7px 12px;
-            background: #f8f9fa;
+            gap: 6px;
+            padding: 8px 12px;
+            background: var(--surface2);
+            border: 1px solid var(--border);
             border-radius: 8px;
             cursor: pointer;
             font-size: 13px;
-            transition: background 0.2s;
+            color: var(--text);
+            transition: border-color 0.2s;
         }
 
-        .method-checkbox:hover { background: #e9ecef; }
+        .method-checkbox:hover { border-color: var(--muted); }
 
-        .risk-slider { width: 100%; margin: 5px 0; }
-        .risk-display { display: flex; justify-content: space-between; font-size: 13px; color: #7f8c8d; }
+        .risk-slider {
+            width: 100%;
+            margin: 5px 0;
+            accent-color: var(--accent);
+        }
+        .risk-display { display: flex; justify-content: space-between; font-size: 13px; color: var(--muted); }
 
         .blocked-list {
             max-height: 500px;
             overflow-y: auto;
-            border: 2px solid #ecf0f1;
-            border-radius: 8px;
+            border: 1px solid var(--border);
+            border-radius: 10px;
             padding: 12px;
+            background: var(--list-bg);
         }
 
         .blocked-item {
@@ -183,19 +573,20 @@
             align-items: center;
             padding: 14px;
             margin-bottom: 8px;
-            background: #f8f9fa;
-            border-radius: 8px;
+            background: var(--surface2);
+            border: 1px solid var(--border);
+            border-radius: 10px;
             transition: all 0.2s;
         }
 
-        .blocked-item:hover { background: #e9ecef; transform: translateX(3px); }
+        .blocked-item:hover { border-color: var(--row-hover-bd); transform: translateX(2px); }
         .blocked-item:last-child { margin-bottom: 0; }
 
-        .domain-info { flex: 1; }
-        .domain-name { font-weight: 600; color: #2c3e50; font-size: 15px; }
+        .domain-info { flex: 1; min-width: 0; }
+        .domain-name { font-weight: 600; color: var(--text); font-size: 15px; }
 
         .domain-meta {
-            color: #7f8c8d;
+            color: var(--muted);
             font-size: 12px;
             margin-top: 4px;
             display: flex;
@@ -213,9 +604,9 @@
             color: white;
         }
 
-        .mode-block   { background: #e74c3c; }
-        .mode-isolate { background: #f39c12; }
-        .mode-allow   { background: #27ae60; }
+        .mode-block   { background: #dc2626; }
+        .mode-isolate { background: #d97706; }
+        .mode-allow   { background: #059669; }
 
         .risk-badge {
             padding: 4px 10px;
@@ -225,9 +616,9 @@
             margin-right: 10px;
         }
 
-        .risk-high   { background: #ffe5e5; color: #e74c3c; }
-        .risk-medium { background: #fff3cd; color: #f39c12; }
-        .risk-low    { background: #d4edda; color: #27ae60; }
+        .risk-high   { background: var(--danger-dim); color: var(--danger); border: 1px solid rgba(248,113,113,0.3); }
+        .risk-medium { background: var(--warning-dim); color: var(--warning); border: 1px solid rgba(251,191,36,0.25); }
+        .risk-low    { background: var(--success-dim); color: var(--success); border: 1px solid rgba(52,211,153,0.25); }
 
         .quick-grid {
             display: grid;
@@ -238,7 +629,7 @@
 
         .alert {
             padding: 12px 15px;
-            border-radius: 8px;
+            border-radius: 10px;
             margin-bottom: 15px;
             display: none;
             font-size: 14px;
@@ -250,34 +641,80 @@
             to   { opacity: 1; transform: translateY(0); }
         }
 
-        .alert-success { background: #d4edda; color: #155724; border: 1px solid #c3e6cb; }
-        .alert-danger  { background: #f8d7da; color: #721c24; border: 1px solid #f5c6cb; }
+        .alert-success {
+            background: var(--success-dim);
+            color: var(--success);
+            border: 1px solid rgba(52, 211, 153, 0.35);
+        }
+        .alert-danger {
+            background: var(--danger-dim);
+            color: var(--danger);
+            border: 1px solid rgba(248, 113, 113, 0.35);
+        }
 
         .empty-state {
             text-align: center;
             padding: 40px 20px;
-            color: #bdc3c7;
+            color: var(--muted);
         }
 
-        .empty-state .icon { font-size: 48px; margin-bottom: 10px; }
+        .empty-state .icon { font-size: 48px; margin-bottom: 10px; opacity: 0.85; }
 
         .scope-row { display: flex; gap: 10px; align-items: end; }
         .scope-row > * { flex: 1; }
 
         .loading { opacity: 0.5; pointer-events: none; }
+
+        .theme-toggle {
+            padding: 8px 14px;
+            font-size: 13px;
+            font-weight: 600;
+            border-radius: 10px;
+            border: 1px solid var(--border);
+            background: var(--surface2);
+            color: var(--text);
+            cursor: pointer;
+            transition: border-color 0.2s, background 0.2s;
+            white-space: nowrap;
+        }
+        .theme-toggle:hover {
+            border-color: var(--muted);
+            background: var(--surface);
+        }
+        .theme-toggle-floating {
+            position: fixed;
+            top: 16px;
+            right: 16px;
+            z-index: 110;
+        }
     </style>
 </head>
 <body>
 
 <!-- Auth Screen -->
 <div class="auth-overlay" id="authOverlay">
-    <div class="auth-box">
-        <h2>ShadowGuard Admin</h2>
-        <p>Sign in to manage blocked sites</p>
-        <div class="auth-error" id="authError"></div>
-        <input type="email" id="authEmail" placeholder="Email address">
-        <input type="password" id="authPassword" placeholder="Password">
-        <button class="btn btn-primary" onclick="signIn()" id="signInBtn">Sign In</button>
+    <button type="button" class="theme-toggle theme-toggle-floating" onclick="toggleTheme()" aria-label="Toggle light or dark theme">Theme</button>
+    <div class="auth-card">
+        <div class="auth-brand">
+            <div class="auth-brand-icon" aria-hidden="true">🛡️</div>
+            <div class="auth-brand-text">
+                <h2 class="auth-card-title">ShadowGuard</h2>
+                <p class="auth-card-sub">Rules, access requests, agents, and groups — synced to agents via Supabase.</p>
+            </div>
+        </div>
+        <div class="auth-error" id="authError" role="alert"></div>
+        <div class="auth-fields">
+            <div class="auth-field">
+                <label for="authEmail">Email</label>
+                <input type="email" id="authEmail" placeholder="you@company.com" autocomplete="username">
+            </div>
+            <div class="auth-field">
+                <label for="authPassword">Password</label>
+                <input type="password" id="authPassword" placeholder="••••••••" autocomplete="current-password">
+            </div>
+            <button type="button" class="auth-submit" onclick="signIn()" id="signInBtn">Sign in</button>
+        </div>
+        <p class="auth-footnote">Use the credentials from your Supabase project. Session is stored in the browser.</p>
     </div>
 </div>
 
@@ -287,10 +724,11 @@
         <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:15px;">
             <div>
                 <h1>ShadowGuard Admin</h1>
-                <p>Manage blocked sites &mdash; changes sync to all agents automatically</p>
+                <p>Use the tabs below &mdash; rules, access requests, and fleet sync to agents over Supabase.</p>
             </div>
-            <div style="display:flex;gap:10px;align-items:center;">
-                <span id="userEmail" style="color:#7f8c8d;font-size:13px;"></span>
+            <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;">
+                <button type="button" class="theme-toggle" onclick="toggleTheme()" aria-label="Toggle light or dark theme">Theme</button>
+                <span id="userEmail" class="user-email"></span>
                 <button class="btn btn-logout" onclick="signOut()">Sign Out</button>
             </div>
         </div>
@@ -307,12 +745,27 @@
                 <div class="stat-value" id="isolateCount">0</div>
                 <div class="stat-label">Isolated</div>
             </div>
+            <div class="stat-card">
+                <div class="stat-value" id="onlineAgents">0</div>
+                <div class="stat-label">Agents online</div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-value" id="pendingRequests">0</div>
+                <div class="stat-label">Pending requests</div>
+            </div>
         </div>
     </div>
 
     <div class="alert alert-success" id="successAlert"></div>
     <div class="alert alert-danger" id="errorAlert"></div>
 
+    <div class="tabs" role="tablist">
+        <button type="button" class="tab active" data-tab="rules" onclick="switchTab('rules')" role="tab" aria-selected="true">Blocking rules</button>
+        <button type="button" class="tab" data-tab="requests" onclick="switchTab('requests')" role="tab" aria-selected="false">Access requests</button>
+        <button type="button" class="tab" data-tab="fleet" onclick="switchTab('fleet')" role="tab" aria-selected="false">Agents &amp; groups</button>
+    </div>
+
+    <div id="panel-rules" class="tab-panel active" role="tabpanel">
     <div class="grid">
         <!-- Add Rule Form -->
         <div class="panel">
@@ -330,7 +783,7 @@
                 </select>
 
                 <div>
-                    <label style="font-size:13px;color:#7f8c8d;margin-bottom:5px;display:block;">Block Methods</label>
+                    <label class="field-label">Block Methods</label>
                     <div class="method-selector">
                         <label class="method-checkbox"><input type="checkbox" name="method" value="GET" checked> GET</label>
                         <label class="method-checkbox"><input type="checkbox" name="method" value="POST" checked> POST</label>
@@ -340,30 +793,34 @@
                 </div>
 
                 <div>
-                    <label style="font-size:13px;color:#7f8c8d;margin-bottom:5px;display:block;">Mode</label>
+                    <label class="field-label">Mode</label>
                     <select id="modeSelect">
                         <option value="block">Block</option>
                         <option value="isolate">Isolate (allow but log)</option>
+                        <option value="allow">Allow (whitelist)</option>
                     </select>
                 </div>
 
                 <div class="scope-row">
                     <div>
-                        <label style="font-size:13px;color:#7f8c8d;margin-bottom:5px;display:block;">Scope</label>
+                        <label class="field-label">Scope</label>
                         <select id="scopeType" onchange="toggleScopeInput()">
                             <option value="global">Global (all agents)</option>
-                            <option value="department">Department</option>
                             <option value="device">Device (hostname)</option>
+                            <option value="group">Group</option>
                         </select>
                     </div>
                     <div>
-                        <label style="font-size:13px;color:#7f8c8d;margin-bottom:5px;display:block;">&nbsp;</label>
-                        <input type="text" id="scopeValue" placeholder="e.g. Finance" disabled style="opacity:0.4;">
+                        <label class="field-label">&nbsp;</label>
+                        <input type="text" id="scopeValue" placeholder="Hostname" disabled style="opacity:0.4;">
+                        <select id="scopeGroupSelect" style="display:none;width:100%;padding:11px 14px;border-radius:10px;border:1px solid var(--border);background:var(--bg1);color:var(--text);font-size:14px;">
+                            <option value="">Select group…</option>
+                        </select>
                     </div>
                 </div>
 
                 <div>
-                    <label style="font-size:13px;color:#7f8c8d;margin-bottom:5px;display:block;">Risk Level: <span id="riskValue">50</span></label>
+                    <label class="field-label">Risk Level: <span id="riskValue">50</span></label>
                     <input type="range" class="risk-slider" id="riskSlider" min="1" max="100" value="50">
                     <div class="risk-display"><span>Low</span><span>High</span></div>
                 </div>
@@ -373,7 +830,7 @@
                 <button class="btn btn-primary" onclick="addRule()">Add Rule</button>
             </div>
 
-            <h3 style="margin-top:25px;color:#2c3e50;font-size:15px;">Quick Block Templates</h3>
+            <h3 class="panel-section-title">Quick Block Templates</h3>
             <div class="quick-grid">
                 <button class="btn btn-danger" onclick="quickBlock('social_media')">Social Media</button>
                 <button class="btn btn-danger" onclick="quickBlock('file_sharing')">File Sharing</button>
@@ -393,6 +850,67 @@
             <div style="margin-top:15px;display:flex;gap:10px;">
                 <button class="btn btn-outline" onclick="exportRules()">Export JSON</button>
                 <button class="btn btn-danger" onclick="clearAll()" style="margin-left:auto;">Clear All</button>
+            </div>
+        </div>
+    </div>
+    </div>
+
+    <div id="panel-requests" class="tab-panel" role="tabpanel">
+        <div class="panel">
+            <h2>Access requests</h2>
+            <p style="color:var(--muted);font-size:14px;margin-bottom:16px;line-height:1.5;">
+                Submitted from the blocked page on user browsers. Approve adds a device-scoped <strong>allow</strong> rule for that domain (requires hostname on the request).
+            </p>
+            <div style="display:flex;gap:12px;flex-wrap:wrap;align-items:center;margin-bottom:12px;">
+                <label style="font-size:13px;color:var(--muted);">Show</label>
+                <select id="reqFilter" onchange="loadAccessRequests()">
+                    <option value="pending">Pending</option>
+                    <option value="all">All recent</option>
+                </select>
+                <button type="button" class="btn btn-outline" onclick="loadAccessRequests()">Refresh</button>
+            </div>
+            <div class="blocked-list" id="accessRequestsList">
+                <div class="empty-state"><div class="icon">Open this tab to load requests</div></div>
+            </div>
+        </div>
+    </div>
+
+    <div id="panel-fleet" class="tab-panel" role="tabpanel">
+        <div class="fleet-grid">
+            <div class="panel">
+                <h2>Enroll agent</h2>
+                <p style="color:var(--muted);font-size:14px;margin-bottom:14px;">
+                    <strong>One-time on each device:</strong> copy the JSON into <code>agent_config.json</code> so the agent can authenticate (id + token).
+                    <strong>After that,</strong> rules, group membership, and department-based groups update from Supabase automatically — no file edits.
+                </p>
+                <div class="form-group">
+                    <input type="text" id="enrollName" placeholder="Display name (e.g. Finance laptop 3)">
+                    <input type="text" id="enrollDept" placeholder="Department (e.g. Finance)">
+                    <button type="button" class="btn btn-primary" onclick="enrollAgent()">Generate config</button>
+                </div>
+                <div class="config-preview" id="enrollOutput" style="display:none;"></div>
+                <h3 class="panel-section-title" style="margin-top:24px;">Fleet status</h3>
+                <p style="color:var(--muted);font-size:13px;margin-bottom:8px;">Online = heartbeat within 3 minutes.</p>
+                <div class="blocked-list" id="agentsList"><div class="empty-state"><div class="icon">Loading…</div></div></div>
+            </div>
+            <div class="panel">
+                <h2>Agent groups</h2>
+                <p style="color:var(--muted);font-size:14px;margin-bottom:14px;">
+                    <strong>Manual groups</strong> below: pick members and an optional label. Use rule scope <strong>Group</strong> with the same name.
+                    <strong>Department (auto)</strong> rows are created from each distinct <code>enrolled_agents.department</code> (name is <code>lower(trim(department))</code>); they cannot be edited here.
+                </p>
+                <div class="form-group">
+                    <input type="text" id="grpName" placeholder="Group name">
+                    <input type="text" id="grpDept" placeholder="Department label (optional)">
+                    <input type="text" id="grpDevices" placeholder="Extra hostnames, comma-separated (optional)">
+                    <span class="field-label">Members (enrolled agents)</span>
+                    <div class="agent-checks" id="grpAgentChecks">Enroll agents first.</div>
+                    <button type="button" class="btn btn-primary" onclick="saveGroup()">Save group</button>
+                </div>
+                <table class="sg-table" id="groupsTable">
+                    <thead><tr><th>Name</th><th>Type</th><th>Agents</th><th>Devices</th><th></th></tr></thead>
+                    <tbody id="groupsBody"></tbody>
+                </table>
             </div>
         </div>
     </div>
@@ -459,6 +977,72 @@ const QUICK_TEMPLATES = {
 };
 
 let allRules = [];
+let fleetAgents = [];
+let accessReqs = [];
+let allGroups = [];
+
+function esc(s) {
+    return String(s == null ? '' : s)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/"/g, '&quot;');
+}
+
+function randomHex(nbytes) {
+    const a = new Uint8Array(nbytes);
+    crypto.getRandomValues(a);
+    return Array.from(a, x => x.toString(16).padStart(2, '0')).join('');
+}
+
+function agentOnline(lastSeen) {
+    if (!lastSeen) return false;
+    return (Date.now() - new Date(lastSeen).getTime()) < 3 * 60 * 1000;
+}
+
+function isGlobalRow(r) {
+    const d = r.scope_departments, v = r.scope_devices, g = r.scope_groups;
+    return (!d || d.length === 0) && (!v || v.length === 0) && (!g || g.length === 0);
+}
+
+async function removeGlobalRulesForDomain(domain) {
+    const { data } = await supabase
+        .from('blocked_sites')
+        .select('id,scope_departments,scope_devices,scope_groups')
+        .eq('domain', domain);
+    for (const r of data || []) {
+        if (isGlobalRow(r)) {
+            await supabase.from('blocked_sites').delete().eq('id', r.id);
+        }
+    }
+}
+
+function updateHeaderStats() {
+    const online = (fleetAgents || []).filter(a => agentOnline(a.last_seen)).length;
+    const pend = (accessReqs || []).filter(r => r.status === 'pending').length;
+    const elO = document.getElementById('onlineAgents');
+    const elP = document.getElementById('pendingRequests');
+    if (elO) elO.textContent = online;
+    if (elP) elP.textContent = pend;
+}
+
+function switchTab(name) {
+    document.querySelectorAll('.tab').forEach(t => {
+        const on = t.dataset.tab === name;
+        t.classList.toggle('active', on);
+        t.setAttribute('aria-selected', on ? 'true' : 'false');
+    });
+    document.querySelectorAll('.tab-panel').forEach(p => {
+        p.classList.toggle('active', p.id === 'panel-' + name);
+    });
+    if (name === 'requests') loadAccessRequests();
+    if (name === 'fleet') {
+        loadAgents();
+        loadGroups();
+    }
+    if (name === 'rules') {
+        loadGroups();
+    }
+}
 
 // ── Auth ─────────────────────────────────────────────────────────────────────
 
@@ -467,7 +1051,7 @@ async function checkSession() {
     try {
         const { data: { session } } = await supabase.auth.getSession();
         if (session) {
-            showApp(session.user.email);
+            await showApp(session.user.email);
         }
     } catch (e) {
         console.error('Session check failed:', e);
@@ -491,7 +1075,9 @@ async function signIn() {
         return;
     }
 
-    document.getElementById('signInBtn').textContent = 'Signing in...';
+    const btn = document.getElementById('signInBtn');
+    btn.textContent = 'Signing in…';
+    btn.disabled = true;
     errEl.style.display = 'none';
 
     try {
@@ -500,17 +1086,25 @@ async function signIn() {
         if (error) {
             errEl.textContent = error.message;
             errEl.style.display = 'block';
-            document.getElementById('signInBtn').textContent = 'Sign In';
+            btn.textContent = 'Sign in';
+            btn.disabled = false;
             return;
         }
 
-        showApp(data.user.email);
+        btn.disabled = false;
+        btn.textContent = 'Sign in';
+        await showApp(data.user.email);
     } catch (e) {
         errEl.textContent = 'Connection failed: ' + e.message;
         errEl.style.display = 'block';
-        document.getElementById('signInBtn').textContent = 'Sign In';
+        btn.textContent = 'Sign in';
+        btn.disabled = false;
     }
 }
+
+document.getElementById('authEmail').addEventListener('keydown', e => {
+    if (e.key === 'Enter') document.getElementById('authPassword').focus();
+});
 
 document.getElementById('authPassword').addEventListener('keydown', e => {
     if (e.key === 'Enter') signIn();
@@ -521,19 +1115,25 @@ async function signOut() {
     document.getElementById('mainApp').style.display = 'none';
     document.getElementById('authOverlay').style.display = 'flex';
     document.getElementById('authPassword').value = '';
-    document.getElementById('signInBtn').textContent = 'Sign In';
+    const btn = document.getElementById('signInBtn');
+    btn.textContent = 'Sign in';
+    btn.disabled = false;
 }
 
-function showApp(email) {
+async function showApp(email) {
     document.getElementById('authOverlay').style.display = 'none';
     document.getElementById('mainApp').style.display = 'block';
     document.getElementById('userEmail').textContent = email;
-    loadRules();
+    await loadRules();
+    loadAgents();
+    loadAccessRequests();
 }
 
 // ── CRUD ─────────────────────────────────────────────────────────────────────
 
 async function loadRules() {
+    await loadGroups();
+
     const { data, error } = await supabase
         .from('blocked_sites')
         .select('*')
@@ -547,6 +1147,7 @@ async function loadRules() {
     allRules = data || [];
     renderRules(allRules);
     updateStats();
+    populateRuleGroupDropdown();
 }
 
 async function addRule() {
@@ -559,7 +1160,20 @@ async function addRule() {
     const riskScore = parseInt(document.getElementById('riskSlider').value);
     const reason    = document.getElementById('reasonInput').value.trim();
     const scopeType = document.getElementById('scopeType').value;
-    const scopeVal  = document.getElementById('scopeValue').value.trim();
+    let scopeVal = '';
+    if (scopeType === 'device') {
+        scopeVal = document.getElementById('scopeValue').value.trim();
+    } else if (scopeType === 'group') {
+        scopeVal = (document.getElementById('scopeGroupSelect').value || '').trim();
+        if (!scopeVal) {
+            showAlert('danger', 'Select a group');
+            return;
+        }
+    }
+
+    if (scopeType === 'global') {
+        await removeGlobalRulesForDomain(domain);
+    }
 
     const row = {
         domain,
@@ -568,13 +1182,12 @@ async function addRule() {
         risk_score: riskScore,
         reason,
         mode,
-        scope_departments: scopeType === 'department' && scopeVal ? [scopeVal] : [],
-        scope_devices:     scopeType === 'device'     && scopeVal ? [scopeVal] : [],
+        scope_departments: [],
+        scope_devices: scopeType === 'device' && scopeVal ? [scopeVal] : [],
+        scope_groups: scopeType === 'group' && scopeVal ? [scopeVal] : [],
     };
 
-    const { error } = await supabase
-        .from('blocked_sites')
-        .upsert(row, { onConflict: 'domain' });
+    const { error } = await supabase.from('blocked_sites').insert(row);
 
     if (error) {
         showAlert('danger', 'Failed to add rule: ' + error.message);
@@ -587,20 +1200,18 @@ async function addRule() {
     loadRules();
 }
 
-async function removeRule(domain) {
-    if (!confirm(`Remove rule for ${domain}?`)) return;
+async function removeRuleByEl(btn) {
+    const id = btn.getAttribute('data-rid');
+    if (!id || !confirm('Remove this rule?')) return;
 
-    const { error } = await supabase
-        .from('blocked_sites')
-        .delete()
-        .eq('domain', domain);
+    const { error } = await supabase.from('blocked_sites').delete().eq('id', id);
 
     if (error) {
         showAlert('danger', 'Failed to remove: ' + error.message);
         return;
     }
 
-    showAlert('success', `Removed ${domain}`);
+    showAlert('success', 'Rule removed');
     loadRules();
 }
 
@@ -626,18 +1237,18 @@ async function quickBlock(category) {
     if (!templates) return;
 
     for (const t of templates) {
-        await supabase
-            .from('blocked_sites')
-            .upsert({
-                domain: t.domain,
-                category,
-                methods: ['GET', 'POST'],
-                risk_score: 75,
-                reason: t.reason,
-                mode: 'block',
-                scope_departments: [],
-                scope_devices: [],
-            }, { onConflict: 'domain' });
+        await removeGlobalRulesForDomain(t.domain);
+        await supabase.from('blocked_sites').insert({
+            domain: t.domain,
+            category,
+            methods: ['GET', 'POST'],
+            risk_score: 75,
+            reason: t.reason,
+            mode: 'block',
+            scope_departments: [],
+            scope_devices: [],
+            scope_groups: [],
+        });
     }
 
     showAlert('success', `Blocked all ${category.replace(/_/g, ' ')} sites`);
@@ -659,23 +1270,25 @@ function renderRules(rules) {
         const modeClass = `mode-${r.mode || 'block'}`;
 
         let scopeLabel = 'Global';
-        if (r.scope_departments && r.scope_departments.length)
-            scopeLabel = 'Dept: ' + r.scope_departments.join(', ');
-        else if (r.scope_devices && r.scope_devices.length)
-            scopeLabel = 'Device: ' + r.scope_devices.join(', ');
+        if (r.scope_devices && r.scope_devices.length)
+            scopeLabel = 'Device: ' + r.scope_devices.map(esc).join(', ');
+        else if (r.scope_groups && r.scope_groups.length)
+            scopeLabel = 'Group: ' + r.scope_groups.map(esc).join(', ');
+        else if (r.scope_departments && r.scope_departments.length)
+            scopeLabel = 'Dept: ' + r.scope_departments.map(esc).join(', ');
 
         return `<div class="blocked-item">
             <div class="domain-info">
-                <div class="domain-name">${r.domain}</div>
+                <div class="domain-name">${esc(r.domain)}</div>
                 <div class="domain-meta">
-                    <span>${r.category || 'custom'}</span>
-                    <span class="mode-badge ${modeClass}">${r.mode || 'block'}</span>
+                    <span>${esc(r.category || 'custom')}</span>
+                    <span class="mode-badge ${modeClass}">${esc(r.mode || 'block')}</span>
                     <span>${scopeLabel}</span>
                 </div>
-                ${r.reason ? `<div class="domain-meta">${r.reason}</div>` : ''}
+                ${r.reason ? `<div class="domain-meta">${esc(r.reason)}</div>` : ''}
             </div>
             <span class="risk-badge ${riskClass}">${r.risk_score}/100</span>
-            <button class="btn btn-danger" onclick="removeRule('${r.domain}')">Remove</button>
+            <button type="button" class="btn btn-danger" data-rid="${esc(r.id)}" onclick="removeRuleByEl(this)">Remove</button>
         </div>`;
     }).join('');
 }
@@ -684,16 +1297,355 @@ function updateStats() {
     document.getElementById('totalRules').textContent   = allRules.length;
     document.getElementById('blockCount').textContent    = allRules.filter(r => r.mode === 'block').length;
     document.getElementById('isolateCount').textContent  = allRules.filter(r => r.mode === 'isolate').length;
+    updateHeaderStats();
+}
+
+// ── Fleet, requests, groups ─────────────────────────────────────────────────
+
+async function loadAgents() {
+    const { data, error } = await supabase
+        .from('enrolled_agents')
+        .select('id,display_name,department,last_seen,hostname,platform,created_at')
+        .order('created_at', { ascending: false });
+
+    if (error) {
+        fleetAgents = [];
+        renderAgentsList();
+        if (error.message && (error.message.includes('does not exist') || error.code === '42P01')) {
+            showAlert('danger', 'Run supabase_netlify_admin.sql in the SQL editor (enrolled_agents table).');
+        }
+        updateHeaderStats();
+        return;
+    }
+
+    fleetAgents = data || [];
+    renderAgentsList();
+    updateHeaderStats();
+    refreshGroupCheckboxes();
+}
+
+function renderAgentsList() {
+    const el = document.getElementById('agentsList');
+    if (!el) return;
+    if (!fleetAgents.length) {
+        el.innerHTML = '<div class="empty-state"><div class="icon">No enrolled agents</div><p>Use Generate config above.</p></div>';
+        return;
+    }
+    el.innerHTML = fleetAgents.map(a => {
+        const on = agentOnline(a.last_seen);
+        return `<div class="blocked-item">
+            <div class="domain-info">
+                <div class="domain-name">${esc(a.display_name)}</div>
+                <div class="domain-meta">${esc(a.department)} · host: ${esc(a.hostname || '—')}</div>
+                <div class="domain-meta" style="font-size:12px;">${esc(a.id)}</div>
+                <div class="domain-meta">Last seen: ${esc(a.last_seen || 'never')}</div>
+            </div>
+            <span class="${on ? 'badge-online' : 'badge-offline'}">${on ? 'Online' : 'Offline'}</span>
+            <button type="button" class="btn btn-danger" data-aid="${esc(a.id)}" onclick="deleteAgentEl(this)">Remove</button>
+        </div>`;
+    }).join('');
+}
+
+async function deleteAgentEl(btn) {
+    const id = btn.getAttribute('data-aid');
+    if (!id || !confirm('Remove this agent enrollment? Devices must get a new config.')) return;
+    const { error } = await supabase.from('enrolled_agents').delete().eq('id', id);
+    if (error) {
+        showAlert('danger', error.message);
+        return;
+    }
+    showAlert('success', 'Agent removed');
+    await loadAgents();
+    await loadGroups();
+}
+
+async function enrollAgent() {
+    const name = document.getElementById('enrollName').value.trim();
+    const dept = document.getElementById('enrollDept').value.trim() || 'General';
+    if (!name) {
+        showAlert('danger', 'Enter a display name');
+        return;
+    }
+    const id = crypto.randomUUID();
+    const secret = randomHex(32);
+    const { error } = await supabase.from('enrolled_agents').insert({
+        id,
+        display_name: name,
+        department: dept,
+        heartbeat_secret: secret,
+    });
+    if (error) {
+        showAlert('danger', error.message);
+        return;
+    }
+    const cfg = {
+        agent_name: name,
+        agent_id: id,
+        agent_token: secret,
+        department: dept,
+        supabase_url: SUPABASE_URL,
+        supabase_anon_key: SUPABASE_ANON,
+    };
+    const out = document.getElementById('enrollOutput');
+    out.style.display = 'block';
+    out.textContent = JSON.stringify(cfg, null, 2);
+    showAlert('success', 'Copy JSON into agent_config.json on the device');
+    document.getElementById('enrollName').value = '';
+    await loadAgents();
+    await loadGroups();
+}
+
+async function loadAccessRequests() {
+    const f = document.getElementById('reqFilter').value;
+    let q = supabase.from('access_requests').select('*').order('created_at', { ascending: false });
+    if (f === 'pending') q = q.eq('status', 'pending').limit(200);
+    else q = q.limit(500);
+
+    const { data, error } = await q;
+    if (error) {
+        accessReqs = [];
+        renderAccessRequests();
+        if (error.message && (error.message.includes('does not exist') || error.code === '42P01')) {
+            showAlert('danger', 'Run supabase_netlify_admin.sql (access_requests table).');
+        }
+        updateHeaderStats();
+        return;
+    }
+    accessReqs = data || [];
+    renderAccessRequests();
+    updateHeaderStats();
+}
+
+function renderAccessRequests() {
+    const el = document.getElementById('accessRequestsList');
+    if (!el) return;
+    if (!accessReqs.length) {
+        el.innerHTML = '<div class="empty-state"><div class="icon">No requests</div></div>';
+        return;
+    }
+    el.innerHTML = accessReqs.map(r => {
+        const pending = r.status === 'pending';
+        const st = r.status === 'pending' ? '<span class="badge-pend">pending</span>' :
+            r.status === 'approved' ? '<span class="badge-online">approved</span>' :
+            '<span class="badge-offline">rejected</span>';
+        const actions = pending
+            ? `<button type="button" class="btn btn-success" style="margin-right:8px;padding:6px 12px;font-size:12px;" data-rid="${r.id}" onclick="approveAccessRequest(${r.id})">Approve</button>
+               <button type="button" class="btn btn-danger" style="padding:6px 12px;font-size:12px;" data-rid="${r.id}" onclick="rejectAccessRequest(${r.id})">Reject</button>`
+            : '';
+        return `<div class="blocked-item">
+            <div class="domain-info">
+                <div class="domain-name">${esc(r.domain)}</div>
+                <div class="domain-meta">${esc(r.created_at || '')} · ${st}</div>
+                <div class="domain-meta">Agent: ${esc(r.agent_name || '—')} (${esc(r.agent_id || '')})</div>
+                <div class="domain-meta">Hostname: ${esc(r.hostname || '—')} · Dept: ${esc(r.department || '—')}</div>
+                ${r.reason ? `<div class="domain-meta">${esc(r.reason)}</div>` : ''}
+            </div>
+            <div style="display:flex;flex-direction:column;align-items:flex-end;gap:6px;">${actions}</div>
+        </div>`;
+    }).join('');
+}
+
+async function approveAccessRequest(id) {
+    const row = accessReqs.find(x => x.id === id);
+    if (!row) return;
+    if (!confirm('Approve and add device allow rule for ' + row.domain + '?')) return;
+    const hn = (row.hostname || '').trim();
+    if (!hn) {
+        showAlert('danger', 'Request has no hostname — cannot scope allow rule');
+        return;
+    }
+    const { error: e1 } = await supabase.from('blocked_sites').insert({
+        domain: row.domain,
+        category: 'access_request',
+        methods: ['GET', 'POST', 'PUT', 'DELETE', 'PATCH', 'HEAD', 'OPTIONS'],
+        risk_score: 0,
+        reason: 'Approved access request #' + id,
+        mode: 'allow',
+        scope_departments: [],
+        scope_devices: [hn],
+        scope_groups: [],
+    });
+    if (e1) {
+        showAlert('danger', e1.message);
+        return;
+    }
+    const { error: e2 } = await supabase.from('access_requests').update({
+        status: 'approved',
+        resolved_at: new Date().toISOString(),
+    }).eq('id', id);
+    if (e2) {
+        showAlert('danger', e2.message);
+        return;
+    }
+    showAlert('success', 'Approved — allow rule added');
+    loadAccessRequests();
+    loadRules();
+}
+
+async function rejectAccessRequest(id) {
+    if (!confirm('Reject this request?')) return;
+    const { error } = await supabase.from('access_requests').update({
+        status: 'rejected',
+        resolved_at: new Date().toISOString(),
+    }).eq('id', id);
+    if (error) {
+        showAlert('danger', error.message);
+        return;
+    }
+    showAlert('success', 'Rejected');
+    loadAccessRequests();
+}
+
+async function loadGroups() {
+    const { data, error } = await supabase.from('agent_groups').select('*').order('name');
+    if (error) return;
+    allGroups = data || [];
+    renderGroupsTable();
+    populateRuleGroupDropdown();
+}
+
+function renderGroupsTable() {
+    const tb = document.getElementById('groupsBody');
+    if (!tb) return;
+    const isDept = (g) => (g.sync_kind || 'manual') === 'department';
+    if (!allGroups.length) {
+        tb.innerHTML = '<tr><td colspan="5" style="color:var(--muted);padding:12px;">No groups yet</td></tr>';
+        return;
+    }
+    tb.innerHTML = allGroups.map(g => {
+        const auto = isDept(g);
+        const typeCell = auto
+            ? '<span style="color:var(--muted);font-size:12px;">Dept (auto)</span>'
+            : '<span style="font-size:12px;">Manual</span>';
+        const actionCell = auto
+            ? '<span style="color:var(--muted);font-size:12px;">—</span>'
+            : `<button type="button" class="btn btn-danger" style="padding:5px 10px;font-size:12px;" data-gn="${encodeURIComponent(g.name)}" onclick="deleteGroupEl(this)">Delete</button>`;
+        return `<tr>
+        <td><strong>${esc(g.name)}</strong></td>
+        <td>${typeCell}</td>
+        <td>${(g.agent_ids || []).length}</td>
+        <td>${esc((g.devices || []).join(', '))}</td>
+        <td>${actionCell}</td>
+    </tr>`;
+    }).join('');
+}
+
+async function deleteGroupEl(btn) {
+    const name = decodeURIComponent(btn.getAttribute('data-gn') || '');
+    if (!name || !confirm('Delete group "' + name + '"?')) return;
+    const g = allGroups.find(x => x.name === name);
+    if (g && (g.sync_kind || 'manual') === 'department') {
+        showAlert('danger', 'Department groups are synced from enrolled agents — change departments or remove agents instead.');
+        return;
+    }
+    const { error } = await supabase.from('agent_groups').delete().eq('name', name);
+    if (error) {
+        showAlert('danger', error.message);
+        return;
+    }
+    loadGroups();
+}
+
+async function saveGroup() {
+    const name = document.getElementById('grpName').value.trim();
+    const dept = document.getElementById('grpDept').value.trim();
+    const devices = document.getElementById('grpDevices').value.split(',').map(s => s.trim()).filter(Boolean);
+    const agent_ids = Array.from(document.querySelectorAll('#grpAgentChecks input[name="gagent"]:checked')).map(c => c.value);
+    if (!name) {
+        showAlert('danger', 'Enter a group name');
+        return;
+    }
+    const { data: manuals, error: e0 } = await supabase
+        .from('agent_groups')
+        .select('id,name,sync_kind')
+        .eq('sync_kind', 'manual');
+    if (e0) {
+        showAlert('danger', e0.message);
+        return;
+    }
+    const hit = (manuals || []).find(m => m.name.toLowerCase() === name.toLowerCase());
+    const payload = {
+        name,
+        department: dept,
+        devices,
+        agent_ids,
+        sync_kind: 'manual',
+    };
+    let error;
+    if (hit) {
+        ({ error } = await supabase.from('agent_groups').update({
+            department: dept,
+            devices,
+            agent_ids,
+        }).eq('id', hit.id));
+    } else {
+        ({ error } = await supabase.from('agent_groups').insert(payload));
+    }
+    if (error) {
+        if (error.code === '23505' || (error.message && error.message.includes('unique'))) {
+            showAlert('danger', 'That name conflicts with an existing group (department auto-groups use lower(trim(department))). Choose another name.');
+        } else {
+            showAlert('danger', error.message);
+        }
+        return;
+    }
+    document.getElementById('grpName').value = '';
+    document.getElementById('grpDept').value = '';
+    document.getElementById('grpDevices').value = '';
+    document.querySelectorAll('#grpAgentChecks input[name="gagent"]').forEach(c => { c.checked = false; });
+    showAlert('success', 'Group saved');
+    loadGroups();
+}
+
+function refreshGroupCheckboxes() {
+    const box = document.getElementById('grpAgentChecks');
+    if (!box) return;
+    if (!fleetAgents.length) {
+        box.innerHTML = '<span style="color:var(--muted);">Enroll agents first.</span>';
+        return;
+    }
+    box.innerHTML = fleetAgents.map(a =>
+        `<label><input type="checkbox" name="gagent" value="${esc(a.id)}"> ${esc(a.display_name)} <span style="color:var(--muted);">(${esc(a.hostname || '—')})</span></label>`
+    ).join('');
 }
 
 // ── Helpers ──────────────────────────────────────────────────────────────────
 
+function populateRuleGroupDropdown() {
+    const sel = document.getElementById('scopeGroupSelect');
+    if (!sel) return;
+    const prev = sel.value;
+    const opts = (allGroups || []).map(g => {
+        const sk = g.sync_kind || 'manual';
+        const label = sk === 'department'
+            ? `Dept (auto): ${g.name}`
+            : g.name;
+        return `<option value="${esc(g.name)}">${esc(label)}</option>`;
+    }).join('');
+    sel.innerHTML = '<option value="">Select group…</option>' + opts;
+    if (prev && [...sel.options].some(o => o.value === prev)) {
+        sel.value = prev;
+    }
+}
+
 function toggleScopeInput() {
-    const t   = document.getElementById('scopeType').value;
+    const t = document.getElementById('scopeType').value;
     const inp = document.getElementById('scopeValue');
-    inp.disabled     = t === 'global';
-    inp.style.opacity = t === 'global' ? '0.4' : '1';
-    inp.placeholder  = t === 'department' ? 'e.g. Finance' : 'e.g. FINANCE-PC-01';
+    const grp = document.getElementById('scopeGroupSelect');
+    if (t === 'global') {
+        inp.style.display = 'none';
+        grp.style.display = 'none';
+    } else if (t === 'group') {
+        inp.style.display = 'none';
+        grp.style.display = 'block';
+        populateRuleGroupDropdown();
+    } else {
+        grp.style.display = 'none';
+        inp.style.display = 'block';
+        inp.disabled = false;
+        inp.style.opacity = '1';
+        inp.placeholder = 'e.g. FINANCE-PC-01';
+    }
 }
 
 function showAlert(type, msg) {
@@ -714,6 +1666,21 @@ function exportRules() {
 document.getElementById('riskSlider').addEventListener('input', e => {
     document.getElementById('riskValue').textContent = e.target.value;
 });
+
+// ── Theme ────────────────────────────────────────────────────────────────────
+function syncThemeToggleLabels() {
+    var light = document.documentElement.getAttribute('data-theme') === 'light';
+    document.querySelectorAll('.theme-toggle').forEach(function (b) {
+        b.textContent = light ? 'Dark mode' : 'Light mode';
+    });
+}
+window.toggleTheme = function () {
+    var next = document.documentElement.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
+    document.documentElement.setAttribute('data-theme', next);
+    try { localStorage.setItem('shadowguard-theme', next); } catch (e) {}
+    syncThemeToggleLabels();
+};
+syncThemeToggleLabels();
 
 // ── Init ─────────────────────────────────────────────────────────────────────
 checkSession();

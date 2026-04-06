@@ -111,6 +111,20 @@ if (-not (Test-Path $dataDir)) {
 
 $srcConfig = Join-Path $ScriptDir "agent_config.json"
 if (Test-Path $srcConfig) {
+    try {
+        $j = Get-Content $srcConfig -Raw -Encoding UTF8 | ConvertFrom-Json
+        $cur = $j.agent_name
+        Write-Host "[INFO] agent_config.json agent_name: $cur"
+        $new = Read-Host "Set or confirm display name for dashboard (Enter to keep)"
+        if ($new) {
+            $j.agent_name = $new
+            $j | ConvertTo-Json -Depth 10 | Set-Content $srcConfig -Encoding UTF8
+            Write-Host "[OK] agent_name updated in repo agent_config.json"
+        }
+    } catch {
+        Write-Host "[WARN] Could not prompt for agent_name: $_"
+    }
+
     Copy-Item $srcConfig "$dataDir\agent_config.json" -Force
 
     # Restrict read access: deny standard users, allow SYSTEM and Admins

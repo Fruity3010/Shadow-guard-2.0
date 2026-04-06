@@ -1,13 +1,8 @@
 {
-  "agent_name": "Unregistered Agent",
-  "agent_id": "",
-  "agent_token": "",
-  "department": "General",
-  "server_url": "http://localhost:5555",
-  "enrolled_at": "",
-
+  "agent_name": "Finance Laptop 3",
+  "agent_id": "cf1b324c-d5d7-45d0-a219-88f9987551ef",
+  "agent_token": "aeb7563687fcf068d62d47b286449e0976e3639f19083d7054c33e675e137bcf",
+  "department": "Finance",
   "supabase_url": "https://klecpggcvbdwiglzeuvl.supabase.co",
-  "supabase_anon_key": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImtsZWNwZ2djdmJkd2lnbHpldXZsIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzQ1ODg0ODIsImV4cCI6MjA5MDE2NDQ4Mn0.5XkfEjxw5T5yAnaFYE9vRqosbCJlhbhiaswnr7cO-DY",
-
-  "_note": "To use Supabase mode, fill in supabase_url and supabase_anon_key. The agent will poll Supabase for rules instead of connecting to server_url. Leave them empty to use the original Flask server mode."
+  "supabase_anon_key": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImtsZWNwZ2djdmJkd2lnbHpldXZsIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzQ1ODg0ODIsImV4cCI6MjA5MDE2NDQ4Mn0.5XkfEjxw5T5yAnaFYE9vRqosbCJlhbhiaswnr7cO-DY"
 }

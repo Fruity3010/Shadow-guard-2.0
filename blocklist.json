@@ -1,5 +1,58 @@
 {
-  "rules": [],
-  "groups": [],
+  "rules": [
+    {
+      "domain": "facebook.com",
+      "category": "social_media",
+      "methods": [
+        "GET",
+        "POST"
+      ],
+      "risk_score": 50,
+      "reason": "",
+      "scope": {
+        "departments": [],
+        "devices": [],
+        "groups": [
+          "finance"
+        ],
+        "mode": "block"
+      },
+      "added_at": "2026-04-06T17:47:02.328889+00:00"
+    },
+    {
+      "domain": "web.facebook.com",
+      "category": "access_request",
+      "methods": [
+        "GET",
+        "POST",
+        "PUT",
+        "DELETE",
+        "PATCH",
+        "HEAD",
+        "OPTIONS"
+      ],
+      "risk_score": 0,
+      "reason": "Approved access request #2",
+      "scope": {
+        "departments": [],
+        "devices": [
+          "Campbells-MacBook-Pro.local"
+        ],
+        "groups": [],
+        "mode": "allow"
+      },
+      "added_at": "2026-04-06T17:47:32.222692+00:00"
+    }
+  ],
+  "groups": [
+    {
+      "name": "finance",
+      "department": "",
+      "devices": [],
+      "agent_ids": [
+        "cf1b324c-d5d7-45d0-a219-88f9987551ef"
+      ]
+    }
+  ],
   "devices": []
 }

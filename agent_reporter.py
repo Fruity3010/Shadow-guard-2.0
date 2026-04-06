@@ -123,7 +123,7 @@ def _send_logs(config: dict) -> bool:
 
 
 def _fetch_rules_supabase(config: dict):
-    """Poll Supabase REST API for blocked_sites and write to local blocklist.json."""
+    """Poll Supabase REST API for blocked_sites + agent_groups and write blocklist.json."""
     if not _REQUESTS_AVAILABLE:
         return
 
@@ -131,15 +131,16 @@ def _fetch_rules_supabase(config: dict):
     anon_key = config["supabase_anon_key"]
 
     _no_proxy = {"http": None, "https": None}
+    headers = {
+        "apikey": anon_key,
+        "Authorization": f"Bearer {anon_key}",
+    }
 
     try:
         resp = _requests.get(
             f"{base_url}/rest/v1/blocked_sites",
             params={"select": "*"},
-            headers={
-                "apikey": anon_key,
-                "Authorization": f"Bearer {anon_key}",
-            },
+            headers=headers,
             timeout=10,
             proxies=_no_proxy,
         )
@@ -151,29 +152,88 @@ def _fetch_rules_supabase(config: dict):
 
         rules = []
         for row in rows:
+            dept = row.get("scope_departments") or []
+            dev = row.get("scope_devices") or []
+            grp = row.get("scope_groups") or []
             rules.append({
-                "domain":    row.get("domain", ""),
-                "category":  row.get("category", "custom"),
-                "methods":   row.get("methods", ["GET", "POST"]),
+                "domain": row.get("domain", ""),
+                "category": row.get("category", "custom"),
+                "methods": row.get("methods", ["GET", "POST"]),
                 "risk_score": row.get("risk_score", 50),
-                "reason":    row.get("reason", ""),
+                "reason": row.get("reason", ""),
                 "scope": {
-                    "departments": row.get("scope_departments", []),
-                    "devices":     row.get("scope_devices", []),
-                    "mode":        row.get("mode", "block"),
+                    "departments": dept,
+                    "devices": dev,
+                    "groups": grp,
+                    "mode": row.get("mode", "block"),
                 },
-                "added_at":  row.get("created_at", ""),
+                "added_at": row.get("created_at", ""),
             })
 
-        blocklist = {"rules": rules, "groups": [], "devices": []}
+        groups = []
+        try:
+            gr = _requests.get(
+                f"{base_url}/rest/v1/agent_groups",
+                params={"select": "name,department,devices,agent_ids"},
+                headers=headers,
+                timeout=10,
+                proxies=_no_proxy,
+            )
+            if gr.status_code == 200:
+                for g in gr.json():
+                    groups.append({
+                        "name": g.get("name", ""),
+                        "department": g.get("department") or "",
+                        "devices": g.get("devices") or [],
+                        "agent_ids": g.get("agent_ids") or [],
+                    })
+        except Exception:
+            pass
+
+        blocklist = {"rules": rules, "groups": groups, "devices": []}
 
         with open(BLOCKLIST_FILE, "w", encoding="utf-8") as f:
             json.dump(blocklist, f, indent=2)
 
-        print(f"[Reporter] Supabase sync: {len(rules)} rules written to blocklist.json")
+        print(f"[Reporter] Supabase sync: {len(rules)} rules, {len(groups)} groups → blocklist.json")
 
     except Exception as e:
         print(f"[Reporter] Supabase fetch failed: {e}. Using cached local rules.")
+
+
+def _send_heartbeat_supabase(config: dict):
+    """Update fleet status in Supabase (RPC; uses agent_token as shared secret)."""
+    if not _REQUESTS_AVAILABLE:
+        return
+
+    base_url = config.get("supabase_url", "").rstrip("/")
+    anon_key = config.get("supabase_anon_key", "")
+    agent_id = config.get("agent_id", "")
+    secret = config.get("agent_token", "")
+
+    if not base_url or not anon_key or not agent_id or not secret:
+        return
+
+    try:
+        _requests.post(
+            f"{base_url}/rest/v1/rpc/agent_heartbeat",
+            json={
+                "p_agent_id": agent_id,
+                "p_secret": secret,
+                "p_hostname": socket.gethostname(),
+                "p_platform": platform.system(),
+            },
+            headers={
+                "apikey": anon_key,
+                "Authorization": f"Bearer {anon_key}",
+                "Content-Type": "application/json",
+                "Prefer": "return=minimal",
+            },
+            timeout=5,
+            proxies={"http": None, "https": None},
+        )
+    except Exception:
+        pass
 
 
 def _fetch_rules(config: dict):
@@ -254,6 +314,9 @@ class AgentReporter(threading.Thread):
 
             if use_supabase:
                 _fetch_rules_supabase(config)
+                if time.time() - self._last_heartbeat > _HEARTBEAT_INTERVAL:
+                    _send_heartbeat_supabase(config)
+                    self._last_heartbeat = time.time()
             else:
                 _send_logs(config)
                 _fetch_rules(config)

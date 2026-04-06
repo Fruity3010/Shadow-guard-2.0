@@ -41,3 +41,6 @@ create policy "Authenticated users can delete"
   on blocked_sites for delete
   to authenticated
   using (true);
+
+-- Netlify admin (access requests, fleet, groups, scoped rules): run
+-- supabase_netlify_admin.sql in the SQL editor after this migration.

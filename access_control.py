@@ -20,6 +20,40 @@ AGENT_CONFIG_FILE = Path(__file__).parent / "agent_config.json"
 _CONFIG_LOCK = threading.Lock()
 
 
+def _canonical_hostname_key(name: str) -> str:
+    """
+    Normalize hostnames for comparing agent hostname to scope_devices / group devices.
+    macOS often reports short names (e.g. MyMac) while approvals store MyMac.local.
+    """
+    s = (name or "").strip().lower().rstrip(".")
+    if s.endswith(".local"):
+        s = s[:-6].rstrip(".")
+    return s
+
+
+def _scope_tuple(rule: dict) -> tuple:
+    """Normalize scope for deduplication in save_rule."""
+    s = rule.get("scope") or {}
+    return (
+        tuple(sorted((d.lower() for d in s.get("devices", []) if d))),
+        tuple(sorted((d.lower() for d in s.get("departments", []) if d))),
+        tuple(sorted((str(g).lower() for g in s.get("groups", []) if g))),
+        s.get("mode", "block"),
+    )
+
+
+def _sort_rules_by_mode(rules: list) -> list:
+    """allow before isolate before block; longer domain before shorter (more specific first)."""
+    order = {"allow": 0, "isolate": 1, "block": 2}
+    return sorted(
+        rules,
+        key=lambda r: (
+            order.get((r.get("scope") or {}).get("mode", "block"), 2),
+            -len((r.get("domain") or "")),
+        ),
+    )
+
+
 class AccessControlEngine:
     def __init__(self, blocklist_file: Path = BLOCKLIST_FILE):
         self.blocklist_file = blocklist_file
@@ -85,6 +119,8 @@ class AccessControlEngine:
             "agent_id": agent.get("agent_id", ""),
             "agent_token": agent.get("agent_token", ""),
             "server_url": agent.get("server_url", "http://localhost:5555"),
+            "supabase_url": agent.get("supabase_url", ""),
+            "supabase_anon_key": agent.get("supabase_anon_key", ""),
             "hostname": socket.gethostname(),
             "platform": platform.system(),
         }
@@ -94,6 +130,24 @@ class AccessControlEngine:
     # Rule evaluation
     # ──────────────────────────────────────────────
 
+    def _agent_in_named_groups(self, config: dict, group_names: list, context: dict) -> bool:
+        """True if agent_id or hostname appears in any listed group."""
+        if not group_names:
+            return False
+        want = {str(n).lower() for n in group_names if n}
+        agent_id = (context.get("agent_id") or "").strip()
+        hkey = _canonical_hostname_key(context.get("hostname", ""))
+        for g in config.get("groups", []):
+            if (g.get("name") or "").lower() not in want:
+                continue
+            for aid in g.get("agent_ids") or []:
+                if agent_id and str(aid).strip() == agent_id:
+                    return True
+            for d in g.get("devices") or []:
+                if _canonical_hostname_key(str(d)) == hkey:
+                    return True
+        return False
+
     def check_request(self, host: str, method: str, context: dict) -> tuple:
         """
         Evaluate rules for a request. Returns (action, reason).
@@ -101,16 +155,19 @@ class AccessControlEngine:
 
         Priority order (most specific first):
           1. Device-scoped rules (hostname match)
-          2. Department-scoped rules
-          3. Global rules (no scope or empty scope)
+          2. Group-scoped rules (agent_id or hostname in named group)
+          3. Department-scoped rules
+          4. Global rules (no devices, groups, or departments)
+
+        Within each bucket, allow is evaluated before isolate, then block.
         """
         config = self.load_config()
         rules = config.get("rules", [])
-        hostname = context.get("hostname", "").lower()
+        hostname_key = _canonical_hostname_key(context.get("hostname", ""))
         department = context.get("department", "").lower()
 
-        # Build priority buckets
         device_rules = []
+        group_rules = []
         dept_rules = []
         global_rules = []
 
@@ -122,20 +179,30 @@ class AccessControlEngine:
                 continue
 
             scope = rule.get("scope", {})
-            scope_devices = [d.lower() for d in scope.get("devices", [])]
-            scope_depts = [d.lower() for d in scope.get("departments", [])]
+            scope_devices = scope.get("devices", []) or []
+            scope_device_keys = {_canonical_hostname_key(d) for d in scope_devices if d}
+            scope_depts = [d.lower() for d in scope.get("departments", []) if d]
+            scope_groups = [str(g).lower() for g in scope.get("groups", []) if g]
 
-            if scope_devices:
-                if hostname in scope_devices:
+            if scope_device_keys:
+                if hostname_key in scope_device_keys:
                     device_rules.append(rule)
+            elif scope_groups:
+                if self._agent_in_named_groups(config, scope_groups, context):
+                    group_rules.append(rule)
             elif scope_depts:
                 if department in scope_depts:
                     dept_rules.append(rule)
             else:
                 global_rules.append(rule)
 
-        # Evaluate in priority order
-        for rule in device_rules + dept_rules + global_rules:
+        ordered = (
+            _sort_rules_by_mode(device_rules)
+            + _sort_rules_by_mode(group_rules)
+            + _sort_rules_by_mode(dept_rules)
+            + _sort_rules_by_mode(global_rules)
+        )
+        for rule in ordered:
             mode = rule.get("scope", {}).get("mode", "block")
             reason = rule.get("reason", f"Rule matched: {rule.get('domain')}")
             return (mode, reason)
@@ -154,12 +221,24 @@ class AccessControlEngine:
             self._cache_time = 0
 
     def save_rule(self, rule: dict):
-        """Add or replace a rule (matched by domain)."""
+        """Add or replace a rule: same domain + identical scope bucket replaces; other scopes coexist."""
         config = self.load_config()
         rules = config.get("rules", [])
-        rules = [r for r in rules if r.get("domain") != rule.get("domain")]
+        new_t = _scope_tuple(rule)
+        rules = [
+            r for r in rules
+            if not (r.get("domain") == rule.get("domain") and _scope_tuple(r) == new_t)
+        ]
         rule.setdefault("added_at", datetime.now().isoformat())
-        rule.setdefault("scope", {"departments": [], "devices": [], "mode": "block"})
+        rule.setdefault(
+            "scope",
+            {"departments": [], "devices": [], "groups": [], "mode": "block"},
+        )
+        s = rule["scope"]
+        s.setdefault("departments", [])
+        s.setdefault("devices", [])
+        s.setdefault("groups", [])
+        s.setdefault("mode", "block")
         rules.append(rule)
         config["rules"] = rules
         self._save_config(config)
@@ -171,10 +250,13 @@ class AccessControlEngine:
         self._save_config(config)
 
     def save_group(self, group: dict):
-        """Add or update a group (matched by name)."""
+        """Add or update a group (matched by name). Supports agent_ids, devices, department."""
         config = self.load_config()
         groups = config.get("groups", [])
         groups = [g for g in groups if g.get("name") != group.get("name")]
+        group.setdefault("department", group.get("name", ""))
+        group.setdefault("devices", [])
+        group.setdefault("agent_ids", [])
         groups.append(group)
         config["groups"] = groups
         self._save_config(config)
